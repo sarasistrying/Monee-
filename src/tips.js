@@ -32,7 +32,7 @@ export function tipOfTheDay(extra = 0, now = new Date()) {
 }
 
 // Picks what Javo should say on Home right now.
-// info = { leftToday, allowance, spentToday, streak, entries, closestGoal, mainName }
+// info = { leftToday, allowance, spentToday, streak, entries, closestGoal, mainName, hasBudget }
 export function javoSays(info, extra = 0) {
   const { leftToday, allowance, spentToday, streak, entries, closestGoal, mainName } = info;
 
@@ -54,11 +54,18 @@ export function javoSays(info, extra = 0) {
     if (allowance > 0 && spentToday === 0 && new Date().getHours() >= 19) {
       return { pose: 'thumbsup', effect: 'sparkles', text: 'No spending today? Nice! That counts for your streak.' };
     }
-    if (allowance === 0) {
+    if (!info.hasBudget) {
       return {
         pose: 'confused',
         effect: 'exclaim',
-        text: `${mainName} is empty for this month. Add money to it when your allowance comes in.`,
+        text: 'Give your accounts a budget in Settings, then I can tell you what’s left to spend!',
+      };
+    }
+    if (allowance === 0) {
+      return {
+        pose: 'nervous',
+        effect: 'exclaim',
+        text: 'Your budget is used up for now. Try a no-spend day, it counts for your streak!',
       };
     }
     if (closestGoal && closestGoal.pct >= 80 && closestGoal.pct < 100) {

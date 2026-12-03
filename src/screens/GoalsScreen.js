@@ -7,7 +7,7 @@ import { C, GRADIENT, styles } from '../styles';
 import { Chip, ProgressBar } from '../components';
 import { DEADLINES, GOAL_ICON_KEYS } from '../constants';
 import { AccountIcon, Camera, Copy, GoalIcon, ImageIcon, Plus, UserPlus, Users } from '../icons';
-import { accountBalances, accountName, myShare, sharedTotal } from '../money';
+import { accountName, myShare, sharedTotal } from '../money';
 import { findByCode } from '../moneeId';
 import { copyText } from '../utils';
 import { fmtDate, formatRp, formatShort, newId, parseAmount } from '../utils';
@@ -31,9 +31,25 @@ function celebrateIfReached(name, before, after, target, together = false) {
 }
 
 // actions = { addGoal, setGoalSaved, setGoalImage, deleteGoal, and the shared-goal ones from data.js }
-export default function GoalsScreen({ data, actions, myName }) {
+// recordSaving = saves a "saving" entry, so money put into a goal comes out of that account's budget
+export default function GoalsScreen({ data, actions, myName, recordSaving = () => {} }) {
   const { goals, accounts, sharedGoals, invites, uid } = data;
-  const balances = accountBalances(data);
+  // Putting money in (or taking it out of) a goal uses (or gives back) that account's budget
+  const logSaving = (goal, accountId, amount) =>
+    recordSaving({
+      id: newId(),
+      type: 'saving',
+      amount, // negative = taken out of the goal, so it goes back into the budget
+      category: 'Savings',
+      accountId,
+      wallet: accountName(accounts, accountId),
+      goalId: goal.id,
+      note: goal.name,
+      store: '',
+      items: [],
+      receiptUri: null,
+      date: new Date().toISOString(),
+    });
   const [showForm, setShowForm] = useState(goals.length === 0 && data.sharedGoals.length === 0);
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
@@ -91,37 +107,25 @@ export default function GoalsScreen({ data, actions, myName }) {
   };
 
   const changeSaved = (goal, delta) => {
-    // The money for a goal is set aside inside one account, so check that account has enough
-    const available = balances.byId[goal.accountId]?.available || 0;
-    if (delta > 0 && delta > available) {
-      showAlert(
-        'Not enough money',
-        `${accountName(accounts, goal.accountId)} only has ${formatRp(available)} available. Add money to it first, or put in a smaller amount.`
-      );
+    if (delta < 0 && -delta > goal.saved) {
+      showAlert('That’s more than you saved', `“${goal.name}” has ${formatRp(goal.saved)} in it.`);
       return;
     }
     const next = Math.max(0, goal.saved + delta);
     actions.setGoalSaved(goal.id, next);
+    logSaving(goal, goal.accountId, next - goal.saved);
     celebrateIfReached(goal.name, goal.saved, next, goal.target);
   };
 
-  // Shared goals: you add to (or take out of) YOUR part, from your own account
+  // Shared goals: you add to (or take out of) YOUR part, using your own account's budget
   const changeMyShare = (goal, delta) => {
     const mine = myShare(goal, uid);
-    if (delta > 0) {
-      const available = balances.byId[goal.myAccountId]?.available || 0;
-      if (delta > available) {
-        showAlert(
-          'Not enough money',
-          `${accountName(accounts, goal.myAccountId)} only has ${formatRp(available)} available. Add money to it first, or put in a smaller amount.`
-        );
-        return;
-      }
-    } else if (-delta > mine) {
+    if (-delta > mine) {
       showAlert('That’s more than you put in', `Your part of this goal is ${formatRp(mine)}. You can only take out your own money.`);
       return;
     }
     actions.setMyShare(goal.id, mine + delta);
+    logSaving(goal, goal.myAccountId, delta);
     const total = sharedTotal(goal);
     celebrateIfReached(goal.name, total, total + delta, goal.target, true);
   };
@@ -143,9 +147,16 @@ export default function GoalsScreen({ data, actions, myName }) {
               text: 'Delete for everyone',
               style: 'destructive',
               onPress: () =>
-                showAlert(`Delete "${goal.name}" for everyone?`, 'Everyone’s saved money goes back to their own balance.', [
+                showAlert(`Delete "${goal.name}" for everyone?`, 'Everyone’s saved money goes back into their own budget.', [
                   { text: 'Cancel', style: 'cancel' },
-                  { text: 'Delete', style: 'destructive', onPress: () => actions.deleteShared(goal.id) },
+                  {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: () => {
+                      if (myShare(goal, uid) > 0) logSaving(goal, goal.myAccountId, -myShare(goal, uid));
+                      actions.deleteShared(goal.id);
+                    },
+                  },
                 ]),
             },
           ]
@@ -156,10 +167,17 @@ export default function GoalsScreen({ data, actions, myName }) {
               onPress: () =>
                 showAlert(
                   `Leave "${goal.name}"?`,
-                  myShare(goal, uid) > 0 ? `Your ${formatRp(myShare(goal, uid))} goes back to your balance.` : '',
+                  myShare(goal, uid) > 0 ? `Your ${formatRp(myShare(goal, uid))} goes back into your budget.` : '',
                   [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Leave', style: 'destructive', onPress: () => actions.leaveShared(goal.id) },
+                    {
+                      text: 'Leave',
+                      style: 'destructive',
+                      onPress: () => {
+                        if (myShare(goal, uid) > 0) logSaving(goal, goal.myAccountId, -myShare(goal, uid));
+                        actions.leaveShared(goal.id);
+                      },
+                    },
                   ]
                 ),
             },
@@ -176,10 +194,17 @@ export default function GoalsScreen({ data, actions, myName }) {
   const confirmDelete = (goal) =>
     showAlert(
       `Delete "${goal.name}"?`,
-      goal.saved > 0 ? `The ${formatRp(goal.saved)} saved in it goes back to your balance.` : '',
+      goal.saved > 0 ? `The ${formatRp(goal.saved)} saved in it goes back into your budget.` : '',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => actions.deleteGoal(goal.id) },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            if (goal.saved > 0) logSaving(goal, goal.accountId, -goal.saved);
+            actions.deleteGoal(goal.id);
+          },
+        },
       ]
     );
 

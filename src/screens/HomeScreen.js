@@ -7,8 +7,8 @@ import { Text } from '../ui';
 import { C, GRADIENT, styles } from '../styles';
 import { SectionTitle, TxRow } from '../components';
 import { EXPENSE_CATS, FULL_MONTHS } from '../constants';
-import { daysInMonth, formatRp, inMonth, isoDay, sameDay } from '../utils';
-import { accountBalances, dailyStreak, kindLabel, sharedTotal } from '../money';
+import { formatRp, formatShort, inMonth, isoDay } from '../utils';
+import { budgetToday, dailyStreak, kindLabel, periodInfo, sharedTotal } from '../money';
 import { AccountIcon, CategoryIcon, CloudArrowUp, Fire, PencilSimple, Plus, PushPin, Receipt, Warning } from '../icons';
 import Avatar from '../Avatar';
 import Javo from '../Javo';
@@ -33,35 +33,32 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
   const todayKey = isoDay(now); // makes the numbers refresh when the day changes
 
   const main = data.accounts.find((a) => a.id === data.mainAccountId) || data.accounts[0];
-  const balances = useMemo(() => accountBalances(data), [data]);
 
-  // Add up today's spending (from the main account) and this month's spending per category
-  const s = useMemo(() => {
-    let spentTodayMain = 0;
-    const catSpent = {};
+  // This month's spending per category (for the budget warnings)
+  const catSpent = useMemo(() => {
+    const out = {};
     for (const t of data.transactions) {
-      if (t.type !== 'expense') continue;
-      if (t.accountId === main.id && sameDay(new Date(t.date), now)) spentTodayMain += t.amount;
-      if (inMonth(t.date, y, m)) catSpent[t.category] = (catSpent[t.category] || 0) + t.amount;
+      if (t.type === 'expense' && inMonth(t.date, y, m)) out[t.category] = (out[t.category] || 0) + t.amount;
     }
-    return { spentTodayMain, catSpent };
+    return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, main.id, todayKey]);
+  }, [data, todayKey]);
 
-  // ----- The daily amount, for your MAIN account -----
-  const mainAvailable = balances.byId[main.id]?.available || 0;
-  // Days left this month, counting today (on the 24th of a 31-day month: 31 − 24 + 1 = 8)
-  const daysLeft = daysInMonth(y, m) - now.getDate() + 1;
-  // Worked out from the start of today, so it doesn't shrink every time you buy something
-  const allowance = Math.max(0, Math.floor((mainAvailable + s.spentTodayMain) / daysLeft));
-  const leftToday = allowance - s.spentTodayMain;
+  // ----- The budget: today, this week, this month (all accounts with a budget added up) -----
+  // see budgetToday in money.js for how it's worked out
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const b = useMemo(() => budgetToday(data), [data, todayKey]);
+  const allowance = b.allowance;
+  const leftToday = b.leftToday;
   const over = leftToday < 0;
-  const pctUsed = allowance ? Math.min(100, (s.spentTodayMain / allowance) * 100) : 100;
+  const pctUsed = allowance ? Math.min(100, (b.spentToday / allowance) * 100) : 100;
+  const s = { spentTodayMain: b.spentToday, catSpent };
 
   let caption;
-  if (allowance === 0) caption = `${main.name} is empty for this month. Add money to it when it comes in.`;
-  else if (over) caption = `Over today’s amount. Tomorrow’s will be a little smaller.`;
-  else caption = `Spent ${formatRp(s.spentTodayMain)} of ${formatRp(allowance)} today`;
+  if (!b.hasBudget) caption = 'Give your accounts a budget in Settings to see what’s left to spend.';
+  else if (over) caption = 'Over today’s amount. The next days get a little less, so it evens out.';
+  else caption = `Spent ${formatRp(b.spentToday)} of ${formatRp(allowance)} today`;
+  const leftText = (n) => (n < 0 ? `over by ${formatRp(-n)}` : `${formatRp(n)} left`);
 
   // Days in a row you stayed within the daily amount (see dailyStreak in money.js)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,7 +66,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
   const showStreak = () =>
     showAlert(
       streak.current > 0 ? `${streak.current}-day streak!` : 'Start a streak',
-      `A day counts when you spend no more than that day’s amount from ${main.name}. Days with no spending count too, but going over starts it again from 0.\n\nYour best: ${streak.best} ${streak.best === 1 ? 'day' : 'days'}.`
+      `A day counts when you spend no more than that day’s budget (all your accounts together). Days with no spending count too, but going over starts it again from 0.\n\nYour best: ${streak.best} ${streak.best === 1 ? 'day' : 'days'}.`
     );
 
   // ----- What Javo says (tap him for another tip) -----
@@ -92,6 +89,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
       entries: data.transactions.length,
       closestGoal,
       mainName: main.name,
+      hasBudget: b.hasBudget,
     },
     tipTap
   );
@@ -124,7 +122,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
 
   const pin = (acc) => {
     if (acc.id === main.id) return;
-    showAlert(`Make ${acc.name} your main account?`, 'Your daily amount on Home will be worked out from it.', [
+    showAlert(`Make ${acc.name} your main account?`, 'New entries will use it first. You can still pick another account each time.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Make main', onPress: () => onPinAccount(acc.id) },
     ]);
@@ -168,7 +166,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
         </View>
 
         <Text style={styles.heroKicker} numberOfLines={1}>
-          {over ? 'OVER TODAY BY' : 'LEFT TO SPEND TODAY'} · {main.name.toUpperCase()}
+          {over ? 'OVER TODAY’S BUDGET BY' : 'LEFT TO SPEND TODAY'}
         </Text>
         <Text style={[styles.heroAmount, over && styles.heroAmountOver]} numberOfLines={1} adjustsFontSizeToFit>
           {formatRp(Math.abs(leftToday))}
@@ -178,16 +176,29 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
         </View>
         <Text style={styles.heroCaption}>{caption}</Text>
 
-        <View style={styles.heroFoot}>
-          <View>
-            <Text style={styles.heroFootLabel}>Days left</Text>
-            <Text style={styles.heroFootValue}>{daysLeft}</Text>
+        {/* This week + this month, from all your budgets added up */}
+        {b.hasBudget ? (
+          <View style={styles.heroCols}>
+            <View style={styles.heroCol}>
+              <Text style={styles.heroFootLabel}>This week</Text>
+              <Text style={[styles.heroFootValue, b.weekLeft < 0 && { color: '#FF9C97' }]} numberOfLines={1} adjustsFontSizeToFit>
+                {leftText(b.weekLeft)}
+              </Text>
+              <Text style={styles.heroColSub}>of {formatRp(b.weekBudget)}</Text>
+            </View>
+            <View style={styles.heroCol}>
+              <Text style={styles.heroFootLabel}>This month</Text>
+              <Text style={[styles.heroFootValue, b.monthLeft < 0 && { color: '#FF9C97' }]} numberOfLines={1} adjustsFontSizeToFit>
+                {leftText(b.monthLeft)}
+              </Text>
+              <Text style={styles.heroColSub}>of {formatRp(b.monthBudget)}</Text>
+            </View>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={styles.heroFootLabel}>All accounts</Text>
-            <Text style={styles.heroFootValue}>{formatRp(balances.total)}</Text>
-          </View>
-        </View>
+        ) : (
+          <TouchableOpacity style={styles.heroSetBudget} onPress={onSettings}>
+            <Text style={{ color: C.navy, fontWeight: '800' }}>Set your budget</Text>
+          </TouchableOpacity>
+        )}
       </LinearGradient>
 
       {/* ---------- Account cards (overlap the header). Tap one to make it your main account ---------- */}
@@ -199,6 +210,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
       >
         {data.accounts.map((acc, i) => {
           const isMain = acc.id === main.id;
+          const ab = b.byId[acc.id] || {};
           return (
             <TouchableOpacity key={acc.id} onPress={() => pin(acc)} activeOpacity={0.85}>
               <LinearGradient
@@ -216,14 +228,24 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
                   </View>
                   {isMain && <PushPin size={18} color={C.yellow} weight="fill" />}
                 </View>
-                <Text style={styles.accountAmount} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatRp(balances.byId[acc.id]?.available || 0)}
-                </Text>
+                {/* What's left in this account's own budget (or what you spent, if it has no budget) */}
+                <View>
+                  <Text style={styles.accountAmount} numberOfLines={1} adjustsFontSizeToFit>
+                    {ab.budgeted ? formatRp(Math.abs(ab.periodLeft)) : formatRp(ab.spentMonth || 0)}
+                  </Text>
+                  <Text style={styles.accountKind} numberOfLines={1}>
+                    {ab.budgeted
+                      ? `${ab.periodLeft < 0 ? 'over' : 'left'} ${periodInfo(acc.period).this}`
+                      : 'spent this month'}
+                  </Text>
+                </View>
                 <View style={styles.rowCenter}>
                   <View style={styles.accountPill}>
-                    <Text style={styles.accountPillText}>{isMain ? 'Main' : kindLabel(acc.kind)}</Text>
+                    <Text style={styles.accountPillText} numberOfLines={1}>
+                      {ab.budgeted ? `${formatShort(acc.budget)} ${periodInfo(acc.period).per.replace('a ', '/ ')}` : 'No budget'}
+                    </Text>
                   </View>
-                  {isMain && <Text style={styles.accountKind}>{kindLabel(acc.kind)}</Text>}
+                  {isMain && <Text style={styles.accountKind}>Main</Text>}
                 </View>
               </LinearGradient>
             </TouchableOpacity>

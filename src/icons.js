@@ -111,6 +111,7 @@ const CATEGORY_ICONS = {
   'Part-time': Briefcase,
   'Selling stuff': Tag,
   'Other income': Sparkle,
+  Savings: PiggyBank, // money put into a goal
 };
 
 const WALLET_ICONS = {

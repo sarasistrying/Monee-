@@ -62,27 +62,29 @@ export function MonthSwitcher({ cursor, setCursor }) {
 
 export function TxRow({ tx, onPress, last, accounts }) {
   const acc = accounts?.find((a) => a.id === tx.accountId);
-  const isIn = tx.type === 'income';
+  const isSaving = tx.type === 'saving'; // money put into (or taken out of) a goal
+  // "+" when money comes in (or comes back from a goal), "−" when it goes out
+  const isIn = tx.type === 'income' || (isSaving && tx.amount < 0);
   return (
     <TouchableOpacity style={[styles.txRow, last && { borderBottomWidth: 0 }]} onPress={onPress} activeOpacity={0.7}>
       {tx.receiptUri ? (
         <Image source={{ uri: tx.receiptUri }} style={[styles.txIcon, { backgroundColor: C.yellowSoft }]} />
       ) : (
-        <View style={[styles.txIcon, { backgroundColor: isIn ? '#E3F3EC' : C.skySoft }]}>
-          <CategoryIcon name={tx.category} size={22} color={isIn ? C.in : C.navy} />
+        <View style={[styles.txIcon, { backgroundColor: isSaving ? C.yellowSoft : isIn ? '#E3F3EC' : C.skySoft }]}>
+          <CategoryIcon name={isSaving ? 'Savings' : tx.category} size={22} color={isSaving ? C.teal : isIn ? C.in : C.navy} />
         </View>
       )}
       <View style={{ flex: 1 }}>
         <Text style={styles.txTitle} numberOfLines={1}>
-          {tx.store || tx.note || tx.category}
+          {isSaving ? `${tx.amount < 0 ? 'Taken from' : 'Saved for'} ${tx.note}` : tx.store || tx.note || tx.category}
         </Text>
         <Text style={styles.muted} numberOfLines={1}>
-          {tx.category} · {acc ? acc.name : tx.wallet}
+          {isSaving ? 'Goal' : tx.category} · {acc ? acc.name : tx.wallet}
         </Text>
       </View>
-      <Text style={[styles.txAmount, { color: isIn ? C.in : C.text }]}>
+      <Text style={[styles.txAmount, { color: isSaving ? C.teal : isIn ? C.in : C.text }]}>
         {isIn ? '+' : '−'}
-        {formatRp(tx.amount)}
+        {formatRp(Math.abs(tx.amount))}
       </Text>
     </TouchableOpacity>
   );

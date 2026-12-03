@@ -11,7 +11,7 @@ import { Platform } from 'react-native';
 import { strToU8, zipSync } from 'fflate';
 import { showAlert } from './dialog';
 import { CATEGORY_COLORS, FULL_MONTHS } from './constants';
-import { accountBalances, dailyStreak, kindLabel } from './money';
+import { accountBalances, budgetToday, dailyStreak, kindLabel, periodInfo } from './money';
 import { daysInMonth, fmtDate, formatRp, inMonth, isoDay } from './utils';
 
 // Monee's palette (same as styles.js), written the way Excel wants colours: AARRGGBB
@@ -168,7 +168,7 @@ function buildSheet(data, name) {
   const y = now.getFullYear();
   const m = now.getMonth();
   const tx = data.transactions; // newest first
-  const sum = (list, type) => list.filter((t) => t.type === type).reduce((a, t) => a + t.amount, 0);
+  const sum = (list, type) => list.filter((t) => t.type === type).reduce((a, t) => a + t.amount, 0); // savings aren't money out
   const month = tx.filter((t) => inMonth(t.date, y, m));
   const all = { inc: sum(tx, 'income'), out: sum(tx, 'expense') };
   const mon = { inc: sum(month, 'income'), out: sum(month, 'expense') };
@@ -180,6 +180,7 @@ function buildSheet(data, name) {
   const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
   const balances = accountBalances(data);
   const streak = dailyStreak(data);
+  const bud = budgetToday(data, now);
   const accName = (id, fallback) => data.accounts.find((a) => a.id === id)?.name || fallback || '';
 
   // ---------- Title ----------
@@ -204,12 +205,11 @@ function buildSheet(data, name) {
   put([str('A', 'Average spent per day', st.label), num('B', daysSoFar ? Math.round(mon.out / daysSoFar) : 0, st.money)]);
   put([str('A', 'Days with no spending', st.label), num('B', Math.max(0, daysSoFar - spendDays.size), st.textBold)]);
   put([str('A', 'Streak (days within budget)', st.label), num('B', streak.current, st.textBold), str('C', `best: ${streak.best} days`, st.side)]);
-  if (data.profile.monthlyBudget > 0) {
-    put([
-      str('A', 'Monthly budget', st.label),
-      num('B', data.profile.monthlyBudget, st.money),
-      str('C', mon.out <= data.profile.monthlyBudget ? 'on track' : 'over budget', st.side),
-    ]);
+  if (bud.hasBudget) {
+    const left = (n) => (n < 0 ? 'over budget' : 'left');
+    put([str('A', 'Budget left today', st.label), num('B', bud.leftToday, bud.leftToday < 0 ? st.moneyOut : st.money), str('C', `of ${formatRp(bud.allowance)}`, st.side)]);
+    put([str('A', 'Budget left this week', st.label), num('B', bud.weekLeft, bud.weekLeft < 0 ? st.moneyOut : st.money), str('C', `of ${formatRp(bud.weekBudget)} · ${left(bud.weekLeft)}`, st.side)]);
+    put([str('A', 'Budget left this month', st.label), num('B', bud.monthLeft, bud.monthLeft < 0 ? st.moneyOut : st.money), str('C', `of ${formatRp(bud.monthBudget)} · ${left(bud.monthLeft)}`, st.side)]);
   }
   if (biggest) {
     put([
@@ -234,14 +234,25 @@ function buildSheet(data, name) {
 
   // ---------- Accounts ----------
   section('Your accounts');
-  put([str('A', 'Account', st.colHead), str('B', 'Available', st.colHeadRight), str('C', 'Saved for goals', st.colHeadRight), str('D', 'Type', st.colHead)], 20);
+  put(
+    [
+      str('A', 'Account', st.colHead),
+      str('B', 'Budget', st.colHeadRight),
+      str('C', 'Left now', st.colHeadRight),
+      str('D', 'In goals', st.colHeadRight),
+      str('E', 'Type', st.colHead),
+    ],
+    20
+  );
   data.accounts.forEach((a) => {
-    const b = balances.byId[a.id] || { available: 0, saved: 0 };
+    const t = bud.byId[a.id] || {};
+    const p = periodInfo(a.period);
     put([
       str('A', a.name + (a.id === data.mainAccountId ? '  (main)' : ''), st.textBold),
-      num('B', b.available, st.money),
-      num('C', b.saved, st.money),
-      str('D', kindLabel(a.kind), st.label),
+      a.budget > 0 ? num('B', a.budget, st.money) : str('B', 'No budget', st.label),
+      a.budget > 0 ? num('C', t.periodLeft || 0, (t.periodLeft || 0) < 0 ? st.moneyOut : st.money) : str('C', '', st.label),
+      num('D', balances.byId[a.id]?.saved || 0, st.money),
+      str('E', `${kindLabel(a.kind)}${a.budget > 0 ? ` · per ${p.label.toLowerCase()}` : ''}`, st.label),
     ]);
   });
   blank(14);
@@ -252,16 +263,17 @@ function buildSheet(data, name) {
   const headRow = put(heads.map((h, i) => str(COLS[i], h, i === 7 ? st.colHeadRight : st.colHead)), 22);
   tx.forEach((t, i) => {
     const s = rows[i % 2];
-    const isIn = t.type === 'income';
+    const isSaving = t.type === 'saving';
+    const isIn = t.type === 'income' || (isSaving && t.amount < 0);
     put([
       num('A', excelDate(new Date(t.date)), s.date),
-      str('B', isIn ? 'Money in' : 'Money out', isIn ? s.in : s.out),
+      str('B', isSaving ? (t.amount < 0 ? 'From goal' : 'To goal') : isIn ? 'Money in' : 'Money out', isIn ? s.in : s.out),
       str('C', t.category, s.text),
       str('D', accName(t.accountId, t.wallet), s.text),
       str('E', t.store, s.text),
       str('F', t.note, s.wrap),
       str('G', (t.items || []).map((it) => `${it.name} (${formatRp(it.price)})`).join(', '), s.wrap),
-      num('H', isIn ? t.amount : -t.amount, isIn ? s.amountIn : s.amountOut),
+      num('H', t.type === 'income' ? t.amount : -t.amount, isIn ? s.amountIn : s.amountOut),
     ]);
   });
   if (!tx.length) put([str('A', 'No entries yet', st.note)]);

@@ -7,7 +7,7 @@ import { MonthSwitcher, ProgressBar, SectionTitle } from '../components';
 import { CATEGORY_COLORS, MONTHS } from '../constants';
 import PieChart from '../PieChart';
 import Javo from '../Javo';
-import { accountBalances, kindLabel } from '../money';
+import { accountBalances, budgetFor, budgetToday, periodInfo, usesBudget } from '../money';
 import { daysInMonth, formatRp, formatShort, inMonth, shiftMonth } from '../utils';
 import { AccountIcon, CalendarBlank, CategoryIcon, Leaf } from '../icons';
 
@@ -25,7 +25,8 @@ export default function InsightsScreen({ data }) {
     for (const t of data.transactions) {
       if (!inMonth(t.date, y, m)) continue;
       if (t.type === 'income') inc += t.amount;
-      else {
+      else if (t.type === 'expense') {
+        // (money put into goals isn't spending, so it's left out here)
         out += t.amount;
         cats[t.category] = (cats[t.category] || 0) + t.amount;
         spendDays.add(new Date(t.date).getDate());
@@ -48,9 +49,20 @@ export default function InsightsScreen({ data }) {
     }
     const catList = Object.entries(cats).sort((a, b) => b[1] - a[1]);
 
-    // How much is in each account right now (all entries ever, not just this month)
-    const balances = accountBalances(data);
-    return { inc, out, biggest, noSpend, avg, trend, catList, balances, isCurrent, daysCounted };
+    // The budget for this month: every account's budget turned into a month, and what was used from it
+    const monthDate = new Date(y, m, 1);
+    let monthBudget = 0;
+    let monthUsed = 0;
+    for (const a of data.accounts) {
+      if (!(a.budget > 0)) continue;
+      monthBudget += Math.round(budgetFor(a, monthDate).month);
+      for (const t of data.transactions) {
+        if (t.accountId === a.id && usesBudget(t) && inMonth(t.date, y, m)) monthUsed += t.amount;
+      }
+    }
+    const balances = accountBalances(data); // how much is saved for goals in each account
+    const budgetNow = budgetToday(data); // what's left right now, per account
+    return { inc, out, biggest, noSpend, avg, trend, catList, balances, budgetNow, isCurrent, daysCounted, monthBudget, monthUsed };
   }, [data, cursor]);
 
   const maxTrend = Math.max(1, ...s.trend.map((t) => t.total));
@@ -103,30 +115,31 @@ export default function InsightsScreen({ data }) {
         </View>
       </LinearGradient>
 
-      {/* Monthly budget */}
+      {/* This month's budget (all accounts added up) */}
       <View style={styles.card}>
-        {data.profile.monthlyBudget > 0 ? (
+        {s.monthBudget > 0 ? (
           <>
             <View style={styles.spaceBetween}>
-              <Text style={styles.cardTitle}>Monthly budget</Text>
+              <Text style={styles.cardTitle}>Budget this month</Text>
               {s.isCurrent && (
                 <Text style={styles.muted}>{daysInMonth(cursor.y, cursor.m) - s.daysCounted + 1} days left</Text>
               )}
             </View>
             <ProgressBar
-              pct={(s.out / data.profile.monthlyBudget) * 100}
-              color={s.out > data.profile.monthlyBudget ? C.out : s.out > data.profile.monthlyBudget * 0.8 ? '#E0A800' : C.teal}
+              pct={(s.monthUsed / s.monthBudget) * 100}
+              color={s.monthUsed > s.monthBudget ? C.out : s.monthUsed > s.monthBudget * 0.8 ? '#E0A800' : C.teal}
             />
             <Text style={[styles.text, { marginTop: 8 }]}>
-              {s.out <= data.profile.monthlyBudget
-                ? `${formatRp(data.profile.monthlyBudget - s.out)} left of ${formatRp(data.profile.monthlyBudget)}`
-                : `Over budget by ${formatRp(s.out - data.profile.monthlyBudget)}`}
+              {s.monthUsed <= s.monthBudget
+                ? `${formatRp(s.monthBudget - s.monthUsed)} left of ${formatRp(s.monthBudget)}`
+                : `Over budget by ${formatRp(s.monthUsed - s.monthBudget)}`}
             </Text>
+            <Text style={[styles.muted, { fontSize: 12, marginTop: 2 }]}>Includes money put into goals.</Text>
           </>
         ) : (
           <>
-            <Text style={styles.cardTitle}>Monthly budget</Text>
-            <Text style={styles.muted}>Set a monthly budget in Settings (the gear on Home) to track it here.</Text>
+            <Text style={styles.cardTitle}>Budget this month</Text>
+            <Text style={styles.muted}>Give your accounts a budget in Settings (tap your picture on Home) to track it here.</Text>
           </>
         )}
       </View>
@@ -219,27 +232,37 @@ export default function InsightsScreen({ data }) {
         </View>
       </View>
 
-      {/* Where your money is */}
-      <SectionTitle>Where your money is</SectionTitle>
+      {/* Each account's budget, and what's left of it right now */}
+      <SectionTitle>Your budgets</SectionTitle>
       <View style={[styles.card, { paddingVertical: 4 }]}>
         {data.accounts.map((a, i) => {
-          const b = s.balances.byId[a.id] || { balance: 0, saved: 0, available: 0 };
+          const saved = s.balances.byId[a.id]?.saved || 0;
+          const t = s.budgetNow.byId[a.id] || {};
+          const p = periodInfo(a.period);
           return (
-            <View
-              key={a.id}
-              style={[styles.txRow, i === data.accounts.length - 1 && { borderBottomWidth: 0 }]}
-            >
+            <View key={a.id} style={[styles.txRow, i === data.accounts.length - 1 && { borderBottomWidth: 0 }]}>
               <View style={[styles.txIcon, { backgroundColor: C.skySoft }]}>
                 <AccountIcon kind={a.kind} size={22} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.txTitle}>{a.name}</Text>
                 <Text style={styles.muted}>
-                  {kindLabel(a.kind)}
-                  {b.saved > 0 ? ` · ${formatRp(b.saved)} saved for goals` : ''}
+                  {a.budget > 0 ? `${formatRp(a.budget)} ${p.per}` : 'No budget'}
+                  {saved > 0 ? ` · ${formatRp(saved)} in goals` : ''}
                 </Text>
               </View>
-              <Text style={[styles.txAmount, { color: C.navy }]}>{formatRp(b.available)}</Text>
+              {a.budget > 0 ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[styles.txAmount, { color: t.periodLeft < 0 ? C.out : C.navy }]}>
+                    {formatRp(Math.abs(t.periodLeft || 0))}
+                  </Text>
+                  <Text style={[styles.muted, { fontSize: 11 }]}>
+                    {t.periodLeft < 0 ? 'over' : 'left'} {p.this}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={[styles.muted, { fontSize: 12 }]}>{formatRp(t.spentMonth || 0)} spent</Text>
+              )}
             </View>
           );
         })}

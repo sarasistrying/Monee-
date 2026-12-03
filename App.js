@@ -220,7 +220,10 @@ function MainApp({ user }) {
     if (mode) setAddMode(mode);
     setTab(t);
   };
-  const openEdit = (tx) => setOverlay({ type: 'edit', tx });
+  const openEdit = (tx) =>
+    tx.type === 'saving'
+      ? showAlert('Saved for a goal', `This was ${tx.amount < 0 ? 'taken out of' : 'put into'} “${tx.note}”. Change it from the Goals page.`)
+      : setOverlay({ type: 'edit', tx });
 
   // Saves an entry. If it pushes today's spending over the daily amount, Javo gives a heads-up.
   const saveEntry = (t) => {
@@ -228,7 +231,7 @@ function MainApp({ user }) {
     const others = data.transactions.filter((x) => x.id !== t.id);
     const after = todayAllowance({ ...data, transactions: [t, ...others] });
     actions.saveTx(t);
-    if (t.type === 'expense' && before.left >= 0 && after.left < 0 && after.allowance > 0) {
+    if ((t.type === 'expense' || t.type === 'saving') && t.amount > 0 && before.left >= 0 && after.left < 0 && after.allowance > 0) {
       showJavo({
         pose: 'nervous',
         effect: 'exclaim',
@@ -295,7 +298,7 @@ function MainApp({ user }) {
       />
     );
   } else if (tab === 'goals') {
-    content = <GoalsScreen data={data} actions={actions} myName={myName} />;
+    content = <GoalsScreen data={data} actions={actions} myName={myName} recordSaving={saveEntry} />;
   } else {
     content = <InsightsScreen data={data} />;
   }

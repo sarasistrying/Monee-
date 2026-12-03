@@ -38,8 +38,8 @@ export default function WelcomeModal({ visible, name, onStart }) {
                 <Target size={20} color={C.navy} weight="duotone" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.text, { fontWeight: '700' }]}>Your monthly budget</Text>
-                <Text style={styles.muted}>How much you want to spend each month</Text>
+                <Text style={[styles.text, { fontWeight: '700' }]}>A budget for each one</Text>
+                <Text style={styles.muted}>How much you can spend per day, week or month</Text>
               </View>
             </View>
 

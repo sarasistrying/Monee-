@@ -269,6 +269,10 @@ export const styles = StyleSheet.create({
     borderTopColor: 'rgba(137,187,214,0.2)',
   },
   heroFootLabel: { color: C.sky, fontSize: 12 },
+  heroCols: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  heroCol: { flex: 1, backgroundColor: 'rgba(137,187,214,0.15)', borderRadius: 16, padding: 12 },
+  heroColSub: { color: C.sky, fontSize: 11, marginTop: 2 },
+  heroSetBudget: { backgroundColor: C.yellow, borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginTop: 18 },
   heroFootValue: { color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 2 },
   actionRow: { flexDirection: 'row', gap: 10, marginTop: -22, paddingHorizontal: 16 },
   actionBtn: {
@@ -402,6 +406,8 @@ export const styles = StyleSheet.create({
   guideBtn: { backgroundColor: C.yellow, borderRadius: 12, paddingVertical: 12, alignItems: 'center', marginTop: 14 },
   guideBtnText: { color: C.navy, fontWeight: '800', fontSize: 15 },
   highlight: { borderWidth: 2, borderColor: C.yellow },
+  budgetBox: { marginLeft: 48, backgroundColor: C.bg, borderRadius: 12, padding: 10, gap: 6 },
+  budgetAmount: { width: 104, marginBottom: 0, paddingVertical: 8, backgroundColor: '#fff' },
   accountEditRow: { borderBottomWidth: 1, borderBottomColor: C.border, paddingVertical: 12, gap: 8 },
 
   // Website: phone-width column in the middle of the screen

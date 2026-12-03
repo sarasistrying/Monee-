@@ -6,7 +6,7 @@ import { Text, TextInput } from '../ui';
 import { C, GRADIENT, styles } from '../styles';
 import { EXPENSE_CATS } from '../constants';
 import { copyText, formatRp, newId, parseAmount } from '../utils';
-import { ACCOUNT_KINDS, DEFAULT_ACCOUNTS, MAX_ACCOUNTS } from '../money';
+import { ACCOUNT_KINDS, DEFAULT_ACCOUNTS, MAX_ACCOUNTS, PERIODS, budgetFor } from '../money';
 import { friendlyAuthError } from './AuthScreen';
 import { AccountIcon, CategoryIcon, CheckCircle, Copy, Export, FloppyDisk, Plus, PushPin, SignOut, X } from '../icons';
 import { Chip } from '../components';
@@ -25,18 +25,30 @@ const STEPS = [
     text: 'Type the names of the e-money apps you use, like GoPay or OVO. Add a bank or cash too if you use them. Only the names, no account numbers needed.',
   },
   {
+    key: 'budget',
+    javo: { pose: 'money', effect: 'sparkles' },
+    title: 'Give each one a budget',
+    text: 'How much can you spend from each account? Pick per day, week or month, e.g. GoPay Rp 200.000 a week. Every expense takes from it, and Home shows what’s left.',
+  },
+  {
     key: 'main',
     javo: { pose: 'idea', effect: 'bulb' },
     title: 'Pick your main account',
-    text: 'Tap the pin next to the account you use most. Home shows how much you can spend from it each day. You can change it any time.',
-  },
-  {
-    key: 'budget',
-    javo: { pose: 'money', effect: 'sparkles' },
-    title: 'Set a monthly budget',
-    text: 'How much do you want to spend in a month? This is optional, so you can leave it empty and set it later.',
+    text: 'Tap the pin next to the account you use most. New entries use it first, but you can always pick another one.',
   },
 ];
+
+// "= Rp 10.000 a day · Rp 70.000 a week · Rp 310.000 this month"
+function budgetHint(a) {
+  const amount = parseAmount(a.budget);
+  if (!amount) return 'No budget: spending from it isn’t counted on Home.';
+  const per = budgetFor({ budget: amount, period: a.period });
+  const parts = [];
+  if (a.period !== 'day') parts.push(`${formatRp(Math.round(per.day))} a day`);
+  if (a.period !== 'week') parts.push(`${formatRp(Math.round(per.week))} a week`);
+  if (a.period !== 'month') parts.push(`${formatRp(Math.round(per.month))} this month`);
+  return `= ${parts.join(' · ')}`;
+}
 
 const NAME_HINTS = ['e.g. GoPay', 'e.g. OVO', 'e.g. DANA', 'e.g. BCA', 'e.g. ShopeePay'];
 
@@ -52,7 +64,6 @@ export default function SettingsScreen({
 }) {
   // ---------- Edits are kept here and saved when you leave the screen ----------
   const [name, setName] = useState(data.profile.name || '');
-  const [monthly, setMonthly] = useState(data.profile.monthlyBudget ? String(data.profile.monthlyBudget) : '');
   const [budgets, setBudgets] = useState(() => {
     const b = {};
     EXPENSE_CATS.forEach((c) => (b[c.key] = data.budgets[c.key] ? String(data.budgets[c.key]) : ''));
@@ -64,11 +75,11 @@ export default function SettingsScreen({
   const [accounts, setAccounts] = useState(() =>
     neverSetUp
       ? [
-          { id: newId(), name: '', kind: 'ewallet' },
-          { id: newId(), name: '', kind: 'ewallet' },
-          { ...DEFAULT_ACCOUNTS[0] },
+          { id: newId(), name: '', kind: 'ewallet', budget: '', period: 'week' },
+          { id: newId(), name: '', kind: 'ewallet', budget: '', period: 'week' },
+          { ...DEFAULT_ACCOUNTS[0], budget: '', period: 'day' },
         ]
-      : data.accounts.map((a) => ({ ...a }))
+      : data.accounts.map((a) => ({ ...a, budget: a.budget ? String(a.budget) : '' }))
   );
   const [mainId, setMainId] = useState(() => (neverSetUp ? null : data.mainAccountId));
 
@@ -86,7 +97,7 @@ export default function SettingsScreen({
   const remember = (key) => (e) => (sectionY.current[key] = e.nativeEvent.layout.y);
   useEffect(() => {
     if (step < 0) return;
-    const key = STEPS[step].key === 'budget' ? 'you' : 'accounts';
+    const key = 'accounts'; // every step is about the accounts card
     const y = sectionY.current[key];
     if (y != null) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
   }, [step]);
@@ -94,13 +105,13 @@ export default function SettingsScreen({
   // ---------- Saving ----------
   const cleanAccounts = () => {
     const list = accounts
-      .map((a) => ({ id: a.id, name: a.name.trim(), kind: a.kind }))
+      .map((a) => ({ id: a.id, name: a.name.trim(), kind: a.kind, budget: parseAmount(a.budget), period: a.period || 'month' }))
       .filter((a) => a.name);
-    return list.length ? list : DEFAULT_ACCOUNTS;
+    return list.length ? list : DEFAULT_ACCOUNTS.map((a) => ({ ...a, budget: 0, period: 'month' }));
   };
 
   const latest = useRef();
-  latest.current = { name, monthly, budgets, accounts, mainId };
+  latest.current = { name, budgets, accounts, mainId };
   // Always compare with the newest data from the database (not the data from when this screen opened)
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -109,15 +120,15 @@ export default function SettingsScreen({
   // Works out what would be saved, and whether anything is different from what's saved now
   const pending = () => {
     const d = dataRef.current;
-    const { name: n, monthly: mo, budgets: b } = latest.current;
-    const profile = { name: n.trim(), monthlyBudget: parseAmount(mo) };
+    const { name: n, budgets: b } = latest.current;
+    // monthlyBudget was the old single budget; budgets now live on each account, so it's cleared
+    const profile = { name: n.trim(), monthlyBudget: 0 };
     const nums = {};
     Object.entries(b).forEach(([k, v]) => (nums[k] = parseAmount(v)));
     const accs = cleanAccounts();
     const main = accs.some((a) => a.id === latest.current.mainId) ? latest.current.mainId : accs[0].id;
     const changed =
       profile.name !== (d.profile.name || '') ||
-      profile.monthlyBudget !== (d.profile.monthlyBudget || 0) ||
       EXPENSE_CATS.some((c) => nums[c.key] !== (d.budgets[c.key] || 0)) ||
       JSON.stringify(accs) !== JSON.stringify(d.accounts) ||
       main !== d.mainAccountId;
@@ -177,7 +188,7 @@ export default function SettingsScreen({
 
   const addAccount = () => {
     if (accounts.length >= MAX_ACCOUNTS) return;
-    setAccounts((list) => [...list, { id: newId(), name: '', kind: 'ewallet' }]);
+    setAccounts((list) => [...list, { id: newId(), name: '', kind: 'ewallet', budget: '', period: 'week' }]);
   };
 
   // ---------- Tutorial buttons ----------
@@ -185,6 +196,10 @@ export default function SettingsScreen({
     setStepError('');
     if (STEPS[step].key === 'accounts' && !accounts.some((a) => a.name.trim())) {
       setStepError('Give at least one account a name.');
+      return;
+    }
+    if (STEPS[step].key === 'budget' && !accounts.some((a) => a.name.trim() && parseAmount(a.budget) > 0)) {
+      setStepError('Give at least one account a budget, so Home can show what’s left to spend.');
       return;
     }
     if (STEPS[step].key === 'main') {
@@ -323,11 +338,11 @@ export default function SettingsScreen({
         {/* ---------- Accounts ---------- */}
         <View
           onLayout={remember('accounts')}
-          style={[styles.card, (focus === 'accounts' || focus === 'main') && styles.highlight]}
+          style={[styles.card, focus && styles.highlight]}
         >
           <Text style={styles.cardTitle}>Your accounts</Text>
           <Text style={[styles.muted, { marginBottom: 4 }]}>
-            Where your money is kept. The pinned one is your main account.
+            Where your money is kept, and how much you can spend from each. The pinned one is your main account.
           </Text>
 
           {accounts.map((a, i) => {
@@ -368,6 +383,32 @@ export default function SettingsScreen({
                     />
                   ))}
                 </View>
+
+                {/* Budget: amount + per day / week / month */}
+                <View style={[styles.budgetBox, focus === 'budget' && { backgroundColor: C.yellowSoft }]}>
+                  <Text style={[styles.muted, { fontWeight: '700', color: C.navy }]}>Budget</Text>
+                  <View style={[styles.rowCenter, { flexWrap: 'wrap' }]}>
+                    <TextInput
+                      style={[styles.input, styles.budgetAmount]}
+                      placeholder="Rp 0"
+                      placeholderTextColor={C.muted}
+                      keyboardType="number-pad"
+                      value={a.budget}
+                      onChangeText={(v) => updateAccount(a.id, 'budget', v)}
+                    />
+                    <Text style={styles.muted}>per</Text>
+                    {PERIODS.map((p) => (
+                      <Chip
+                        key={p.key}
+                        label={p.label}
+                        active={a.period === p.key}
+                        onPress={() => updateAccount(a.id, 'period', p.key)}
+                        style={{ paddingVertical: 5, paddingHorizontal: 10 }}
+                      />
+                    ))}
+                  </View>
+                  <Text style={[styles.muted, { fontSize: 12 }]}>{budgetHint(a)}</Text>
+                </View>
               </View>
             );
           })}
@@ -381,7 +422,7 @@ export default function SettingsScreen({
         </View>
 
         {/* ---------- You ---------- */}
-        <View onLayout={remember('you')} style={[styles.card, focus === 'budget' && styles.highlight]}>
+        <View onLayout={remember('you')} style={styles.card}>
           <Text style={styles.cardTitle}>You</Text>
 
           <View style={[styles.rowCenter, { gap: 14, marginTop: 6 }]}>
@@ -425,16 +466,6 @@ export default function SettingsScreen({
             value={name}
             onChangeText={setName}
           />
-          <Text style={styles.label}>Monthly spending budget (Rp)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. 1000000"
-            placeholderTextColor={C.muted}
-            keyboardType="number-pad"
-            value={monthly}
-            onChangeText={setMonthly}
-          />
-          {parseAmount(monthly) > 0 && <Text style={styles.muted}>= {formatRp(parseAmount(monthly))} per month</Text>}
         </View>
 
         {/* Everything below is hidden during the tutorial to keep it simple */}
