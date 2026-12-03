@@ -279,6 +279,13 @@ function MainApp({ user }) {
         onEdit={openEdit}
         onSettings={() => setOverlay({ type: 'settings' })}
         onPinAccount={actions.setMainAccount}
+        onUpdateAccount={(acc) =>
+          // Save just this account's new budget (and retire the old single monthly budget from older versions)
+          actions.saveSettings({
+            accounts: data.accounts.map((a) => (a.id === acc.id ? { ...a, budget: acc.budget, period: acc.period } : a)),
+            profile: { monthlyBudget: 0 },
+          })
+        }
         goTab={goTab}
       />
     );

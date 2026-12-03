@@ -12,6 +12,7 @@ import { budgetToday, dailyStreak, kindLabel, periodInfo, sharedTotal } from '..
 import { AccountIcon, CategoryIcon, CloudArrowUp, Fire, PencilSimple, Plus, PushPin, Receipt, Warning } from '../icons';
 import Avatar from '../Avatar';
 import Javo from '../Javo';
+import BudgetSheet from '../BudgetSheet';
 import { showJavo } from '../JavoPopup';
 import { STREAK_MILESTONES, javoSays } from '../tips';
 
@@ -26,7 +27,9 @@ const CARD_GRADIENTS = [
   ['#3A7F99', '#9CC7DD'],
 ];
 
-export default function HomeScreen({ data, displayName, syncing, onEdit, onSettings, onPinAccount, goTab }) {
+export default function HomeScreen({ data, displayName, syncing, onEdit, onSettings, onPinAccount, onUpdateAccount, goTab }) {
+  // The account whose budget pop-up is open (tap a card to change its budget)
+  const [editing, setEditing] = useState(null);
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth();
@@ -120,14 +123,6 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
   );
   const recent = data.transactions.slice(0, 6);
 
-  const pin = (acc) => {
-    if (acc.id === main.id) return;
-    showAlert(`Make ${acc.name} your main account?`, 'New entries will use it first. You can still pick another account each time.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Make main', onPress: () => onPinAccount(acc.id) },
-    ]);
-  };
-
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
       {/* ---------- Header with today's amount ---------- */}
@@ -195,7 +190,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
             </View>
           </View>
         ) : (
-          <TouchableOpacity style={styles.heroSetBudget} onPress={onSettings}>
+          <TouchableOpacity style={styles.heroSetBudget} onPress={() => setEditing(main)}>
             <Text style={{ color: C.navy, fontWeight: '800' }}>Set your budget</Text>
           </TouchableOpacity>
         )}
@@ -212,7 +207,7 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
           const isMain = acc.id === main.id;
           const ab = b.byId[acc.id] || {};
           return (
-            <TouchableOpacity key={acc.id} onPress={() => pin(acc)} activeOpacity={0.85}>
+            <TouchableOpacity key={acc.id} onPress={() => setEditing(acc)} activeOpacity={0.85} accessibilityLabel={`Change ${acc.name} budget`}>
               <LinearGradient
                 colors={CARD_GRADIENTS[i % CARD_GRADIENTS.length]}
                 start={{ x: 0, y: 0 }}
@@ -256,6 +251,8 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
           <Text style={[styles.muted, { fontSize: 12 }]}>Accounts</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <Text style={[styles.hint, { marginTop: 2 }]}>Tap an account to change its budget</Text>
 
       {/* ---------- Quick actions ---------- */}
       <View style={[styles.actionRow, { marginTop: 14 }]}>
@@ -328,6 +325,14 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
           )}
         </View>
       </View>
+      <BudgetSheet
+        account={editing}
+        isMain={editing?.id === main.id}
+        onSave={onUpdateAccount}
+        onMakeMain={() => onPinAccount(editing.id)}
+        onMore={onSettings}
+        onClose={() => setEditing(null)}
+      />
     </ScrollView>
   );
 }

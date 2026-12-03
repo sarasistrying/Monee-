@@ -6,12 +6,13 @@ import { Text, TextInput } from '../ui';
 import { C, GRADIENT, styles } from '../styles';
 import { EXPENSE_CATS } from '../constants';
 import { copyText, formatRp, newId, parseAmount } from '../utils';
-import { ACCOUNT_KINDS, DEFAULT_ACCOUNTS, MAX_ACCOUNTS, PERIODS, budgetFor } from '../money';
+import { ACCOUNT_KINDS, DEFAULT_ACCOUNTS, MAX_ACCOUNTS, PERIODS } from '../money';
 import { friendlyAuthError } from './AuthScreen';
 import { AccountIcon, CategoryIcon, CheckCircle, Copy, Export, FloppyDisk, Plus, PushPin, SignOut, X } from '../icons';
 import { Chip } from '../components';
 import Avatar from '../Avatar';
 import Javo from '../Javo';
+import { budgetHint } from '../BudgetSheet';
 import { showJavo } from '../JavoPopup';
 import { pickSmallImage } from '../images';
 import { friendlyGoogleError, hasGoogle, hasPassword } from '../googleAuth';
@@ -37,18 +38,6 @@ const STEPS = [
     text: 'Tap the pin next to the account you use most. New entries use it first, but you can always pick another one.',
   },
 ];
-
-// "= Rp 10.000 a day · Rp 70.000 a week · Rp 310.000 this month"
-function budgetHint(a) {
-  const amount = parseAmount(a.budget);
-  if (!amount) return 'No budget: spending from it isn’t counted on Home.';
-  const per = budgetFor({ budget: amount, period: a.period });
-  const parts = [];
-  if (a.period !== 'day') parts.push(`${formatRp(Math.round(per.day))} a day`);
-  if (a.period !== 'week') parts.push(`${formatRp(Math.round(per.week))} a week`);
-  if (a.period !== 'month') parts.push(`${formatRp(Math.round(per.month))} this month`);
-  return `= ${parts.join(' · ')}`;
-}
 
 const NAME_HINTS = ['e.g. GoPay', 'e.g. OVO', 'e.g. DANA', 'e.g. BCA', 'e.g. ShopeePay'];
 
