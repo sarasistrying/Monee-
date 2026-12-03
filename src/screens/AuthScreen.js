@@ -12,6 +12,7 @@ import {
 import { auth } from '../firebase';
 import { createUserProfile } from '../data';
 import { friendlyGoogleError, signInWithGoogle } from '../googleAuth';
+import { sendVerifyEmail } from '../verifyEmail';
 import { C, GRADIENT, styles } from '../styles';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -99,6 +100,8 @@ export default function AuthScreen() {
         const cred = await createUserWithEmailAndPassword(auth, mail, password);
         await updateProfile(cred.user, { displayName: name.trim() });
         await createUserProfile(cred.user.uid, name.trim());
+        // Send the "verify your email" link (Home shows a reminder until it's clicked)
+        await sendVerifyEmail(cred.user).catch(() => {});
       } else {
         await sendPasswordResetEmail(auth, mail);
         setInfo('If there’s an account with that email, a reset link is on its way. Check your spam folder too.');

@@ -274,6 +274,7 @@ function MainApp({ user }) {
     content = (
       <HomeScreen
         data={data}
+        user={user}
         displayName={data.profile.name || user.displayName || ''}
         syncing={syncing}
         onEdit={openEdit}

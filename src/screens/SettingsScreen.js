@@ -503,6 +503,11 @@ export default function SettingsScreen({
               <Text style={styles.cardTitle}>Login</Text>
               <Text style={styles.muted}>Logged in as</Text>
               <Text style={styles.text}>{user.email}</Text>
+              {usesPassword && (
+                <Text style={[styles.muted, { marginTop: 2, color: user.emailVerified ? C.in : '#B07D00' }]}>
+                  {user.emailVerified ? '✓ Email verified' : 'Email not verified yet (see the reminder on Home)'}
+                </Text>
+              )}
               {hasGoogle(user) && (
                 <Text style={[styles.muted, { marginTop: 2 }]}>
                   {usesPassword ? 'With Google or your password' : 'With your Google account'}

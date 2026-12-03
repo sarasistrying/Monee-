@@ -94,6 +94,7 @@ export {
   Lightbulb,
   FloppyDisk,
   Heart,
+  Envelope,
 };
 
 const CATEGORY_ICONS = {

@@ -13,6 +13,7 @@ import { AccountIcon, CategoryIcon, CloudArrowUp, Fire, PencilSimple, Plus, Push
 import Avatar from '../Avatar';
 import Javo from '../Javo';
 import BudgetSheet from '../BudgetSheet';
+import VerifyBanner from '../VerifyBanner';
 import { showJavo } from '../JavoPopup';
 import { STREAK_MILESTONES, javoSays } from '../tips';
 
@@ -27,7 +28,7 @@ const CARD_GRADIENTS = [
   ['#3A7F99', '#9CC7DD'],
 ];
 
-export default function HomeScreen({ data, displayName, syncing, onEdit, onSettings, onPinAccount, onUpdateAccount, goTab }) {
+export default function HomeScreen({ data, user, displayName, syncing, onEdit, onSettings, onPinAccount, onUpdateAccount, goTab }) {
   // The account whose budget pop-up is open (tap a card to change its budget)
   const [editing, setEditing] = useState(null);
   const now = new Date();
@@ -267,6 +268,9 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
       </View>
 
       <View style={[styles.screen, { paddingTop: 16 }]}>
+        {/* Only shows for email accounts that haven't clicked the verify link yet */}
+        {user && <VerifyBanner user={user} />}
+
         {/* ---------- Javo ---------- */}
         <View style={styles.javoTip}>
           <Javo

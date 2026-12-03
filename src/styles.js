@@ -424,6 +424,8 @@ export const styles = StyleSheet.create({
     boxShadow: '0 0 60px rgba(0,0,0,0.35)',
   },
 
+  verifyCard: { borderWidth: 2, borderColor: C.yellow },
+
   // Javo
   javoCard: { width: '100%', maxWidth: 360, backgroundColor: C.card, borderRadius: 26, overflow: 'hidden' },
   javoCardTop: { alignItems: 'center', paddingTop: 26, paddingBottom: 14 },
