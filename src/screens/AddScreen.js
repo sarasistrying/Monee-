@@ -9,6 +9,8 @@ import { matchAccount } from '../money';
 import { readReceiptWithAI } from '../ai';
 import { Camera, ImageIcon, PencilSimple, Receipt, Sparkle } from '../icons';
 import { shrinkImage } from '../images';
+import Javo from '../Javo';
+import { showJavo } from '../JavoPopup';
 
 export default function AddScreen({ mode, setMode, onSave, accounts, mainAccountId }) {
   const [image, setImage] = useState(null); // { uri, base64, mimeType, thumb }
@@ -75,7 +77,7 @@ export default function AddScreen({ mode, setMode, onSave, accounts, mainAccount
       setAiState('done');
     } catch (e) {
       setAiState('idle');
-      showAlert('Couldn’t read the receipt', e.message);
+      showJavo({ pose: 'nervous', effect: 'exclaim', title: 'I couldn’t read that one', message: e.message, button: 'Okay' });
     }
   };
 
@@ -146,13 +148,23 @@ export default function AddScreen({ mode, setMode, onSave, accounts, mainAccount
             )}
           </TouchableOpacity>
 
-          <View style={styles.tip}>
-            <Text style={styles.tipText}>
-              {aiState === 'done'
-                ? 'Filled in by AI. Check the numbers before you save, since AI can misread blurry receipts.'
-                : 'Tap the button and Monee fills in the store, items and total for you. Or type them yourself below.'}
-            </Text>
-          </View>
+          <Javo
+            size={78}
+            style={{ marginVertical: 8 }}
+            {...(aiState === 'loading'
+              ? { pose: 'confused', message: 'Reading your receipt… hmm, let me see 🔍' }
+              : aiState === 'done'
+                ? {
+                    pose: 'thumbsup',
+                    effect: 'sparkles',
+                    message: 'Done! Check the numbers before you save. Blurry receipts can trick me.',
+                  }
+                : {
+                    pose: 'idea',
+                    effect: 'bulb',
+                    message: 'Tap the button and I’ll fill in the store, items and total. Or type them yourself below.',
+                  })}
+          />
 
           <TransactionForm
             accounts={accounts}

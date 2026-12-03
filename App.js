@@ -1,7 +1,7 @@
 // Monee: the main file. It decides which screen to show.
 // The screens and helpers live in the src/ folder.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
+import { View, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, BackHandler } from 'react-native';
 import { showAlert } from './src/dialog';
 import { Text } from './src/ui';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -32,7 +32,11 @@ import GoalsScreen from './src/screens/GoalsScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import WelcomeModal from './src/WelcomeModal';
+import Javo from './src/Javo';
 import { DialogHost } from './src/dialog';
+import { JavoHost, showJavo } from './src/JavoPopup';
+import { todayAllowance } from './src/money';
+import { formatRp } from './src/utils';
 import { googleSignOut, reauthWithGoogle } from './src/googleAuth';
 import { ensureMoneeId } from './src/moneeId';
 
@@ -67,6 +71,7 @@ export default function App() {
           </View>
         </KeyboardAvoidingView>
         <DialogHost />
+        <JavoHost />
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -97,8 +102,8 @@ function Root() {
 function Loading({ text }) {
   return (
     <View style={[styles.center, { backgroundColor: C.navy }]}>
-      <ActivityIndicator color={C.yellow} size="large" />
-      <Text style={{ color: C.sky, marginTop: 12 }}>{text}</Text>
+      <Javo pose="banana" effect="hearts" size={130} />
+      <Text style={{ color: C.sky, marginTop: 16 }}>{text}</Text>
     </View>
   );
 }
@@ -144,6 +149,23 @@ function MainApp({ user }) {
       );
     });
   }, [data, syncing, user.uid]);
+
+  // Android's back button closes Settings / Edit (which also saves Settings) instead of closing the app
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (overlay) {
+        setOverlay(null);
+        return true;
+      }
+      if (tab !== 'home') {
+        setTab('home');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [overlay, tab]);
 
   // Everyone gets a short Monee ID, so friends can invite them to shared goals (see src/moneeId.js)
   const myName = data?.profile.name || user.displayName || '';
@@ -200,6 +222,23 @@ function MainApp({ user }) {
   };
   const openEdit = (tx) => setOverlay({ type: 'edit', tx });
 
+  // Saves an entry. If it pushes today's spending over the daily amount, Javo gives a heads-up.
+  const saveEntry = (t) => {
+    const before = todayAllowance(data);
+    const others = data.transactions.filter((x) => x.id !== t.id);
+    const after = todayAllowance({ ...data, transactions: [t, ...others] });
+    actions.saveTx(t);
+    if (t.type === 'expense' && before.left >= 0 && after.left < 0 && after.allowance > 0) {
+      showJavo({
+        pose: 'nervous',
+        effect: 'exclaim',
+        title: 'Whoa, over today’s amount!',
+        message: `That’s ${formatRp(-after.left)} more than today’s ${formatRp(after.allowance)}. No worries, tomorrow’s amount just gets a little smaller.`,
+        button: 'Got it',
+      });
+    }
+  };
+
   let content;
   if (overlay?.type === 'edit') {
     content = (
@@ -209,7 +248,7 @@ function MainApp({ user }) {
         mainAccountId={data.mainAccountId}
         onClose={() => setOverlay(null)}
         onSave={(t) => {
-          actions.saveTx(t);
+          saveEntry(t);
           setOverlay(null);
         }}
         onDelete={() => confirmDeleteTx(overlay.tx.id)}
@@ -250,7 +289,7 @@ function MainApp({ user }) {
         accounts={data.accounts}
         mainAccountId={data.mainAccountId}
         onSave={(t) => {
-          actions.saveTx(t);
+          saveEntry(t);
           setTab('home');
         }}
       />

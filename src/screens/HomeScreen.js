@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, TouchableOpacity, ScrollView } from 'react-native';
 import { showAlert } from '../dialog';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,9 +8,12 @@ import { C, GRADIENT, styles } from '../styles';
 import { SectionTitle, TxRow } from '../components';
 import { EXPENSE_CATS, FULL_MONTHS } from '../constants';
 import { daysInMonth, formatRp, inMonth, isoDay, sameDay } from '../utils';
-import { accountBalances, dailyStreak, kindLabel } from '../money';
+import { accountBalances, dailyStreak, kindLabel, sharedTotal } from '../money';
 import { AccountIcon, CategoryIcon, CloudArrowUp, Fire, PencilSimple, Plus, PushPin, Receipt, Warning } from '../icons';
 import Avatar from '../Avatar';
+import Javo from '../Javo';
+import { showJavo } from '../JavoPopup';
+import { STREAK_MILESTONES, javoSays } from '../tips';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -67,6 +71,51 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
       streak.current > 0 ? `${streak.current}-day streak!` : 'Start a streak',
       `A day counts when you spend no more than that day’s amount from ${main.name}. Days with no spending count too, but going over starts it again from 0.\n\nYour best: ${streak.best} ${streak.best === 1 ? 'day' : 'days'}.`
     );
+
+  // ----- What Javo says (tap him for another tip) -----
+  const [tipTap, setTipTap] = useState(0);
+  const closestGoal = useMemo(() => {
+    const all = [
+      ...data.goals.map((g) => ({ name: g.name, saved: g.saved, target: g.target })),
+      ...(data.sharedGoals || []).map((g) => ({ name: g.name, saved: sharedTotal(g), target: g.target })),
+    ].filter((g) => g.target > 0 && g.saved < g.target);
+    if (!all.length) return null;
+    const best = all.sort((a, b) => b.saved / b.target - a.saved / a.target)[0];
+    return { name: best.name, pct: (best.saved / best.target) * 100, leftText: formatRp(best.target - best.saved) };
+  }, [data.goals, data.sharedGoals]);
+  const javo = javoSays(
+    {
+      leftToday,
+      allowance,
+      spentToday: s.spentTodayMain,
+      streak: streak.current,
+      entries: data.transactions.length,
+      closestGoal,
+      mainName: main.name,
+    },
+    tipTap
+  );
+
+  // ----- Celebrate streak milestones (3, 7, 14, 30… days), once each -----
+  useEffect(() => {
+    const n = streak.current;
+    if (!STREAK_MILESTONES.includes(n)) return;
+    const key = `monee-streak-party-${data.uid}`;
+    const mark = `${n}-${todayKey}`;
+    AsyncStorage.getItem(key)
+      .then((done) => {
+        if (done === mark) return;
+        AsyncStorage.setItem(key, mark).catch(() => {});
+        showJavo({
+          pose: 'celebrate',
+          effect: 'sparkles',
+          title: `${n}-day streak! 🔥`,
+          message: `You stayed within your daily amount ${n} days in a row. That’s how saving becomes a habit!`,
+          button: 'Let’s keep going',
+        });
+      })
+      .catch(() => {});
+  }, [streak.current, todayKey, data.uid]);
 
   const warnings = EXPENSE_CATS.filter(
     (c) => data.budgets[c.key] > 0 && (s.catSpent[c.key] || 0) >= 0.8 * data.budgets[c.key]
@@ -199,6 +248,18 @@ export default function HomeScreen({ data, displayName, syncing, onEdit, onSetti
       </View>
 
       <View style={[styles.screen, { paddingTop: 16 }]}>
+        {/* ---------- Javo ---------- */}
+        <View style={styles.javoTip}>
+          <Javo
+            pose={javo.pose}
+            effect={javo.effect}
+            size={82}
+            message={javo.text}
+            onPress={() => setTipTap((n) => n + 1)}
+            bubbleStyle={{ shadowOpacity: 0, elevation: 0 }}
+          />
+        </View>
+
         {/* ---------- Budget warnings (only when needed) ---------- */}
         {warnings.map((c) => {
           const spent = s.catSpent[c.key] || 0;

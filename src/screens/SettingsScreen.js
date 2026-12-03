@@ -8,9 +8,11 @@ import { EXPENSE_CATS } from '../constants';
 import { copyText, formatRp, newId, parseAmount } from '../utils';
 import { ACCOUNT_KINDS, DEFAULT_ACCOUNTS, MAX_ACCOUNTS } from '../money';
 import { friendlyAuthError } from './AuthScreen';
-import { AccountIcon, CategoryIcon, Copy, Export, Plus, PushPin, SignOut, X } from '../icons';
+import { AccountIcon, CategoryIcon, CheckCircle, Copy, Export, FloppyDisk, Plus, PushPin, SignOut, X } from '../icons';
 import { Chip } from '../components';
 import Avatar from '../Avatar';
+import Javo from '../Javo';
+import { showJavo } from '../JavoPopup';
 import { pickSmallImage } from '../images';
 import { friendlyGoogleError, hasGoogle, hasPassword } from '../googleAuth';
 
@@ -18,16 +20,19 @@ import { friendlyGoogleError, hasGoogle, hasPassword } from '../googleAuth';
 const STEPS = [
   {
     key: 'accounts',
+    javo: { pose: 'tada', effect: 'exclaim' },
     title: 'Name your accounts',
     text: 'Type the names of the e-money apps you use, like GoPay or OVO. Add a bank or cash too if you use them. Only the names, no account numbers needed.',
   },
   {
     key: 'main',
+    javo: { pose: 'idea', effect: 'bulb' },
     title: 'Pick your main account',
     text: 'Tap the pin next to the account you use most. Home shows how much you can spend from it each day. You can change it any time.',
   },
   {
     key: 'budget',
+    javo: { pose: 'money', effect: 'sparkles' },
     title: 'Set a monthly budget',
     text: 'How much do you want to spend in a month? This is optional, so you can leave it empty and set it later.',
   },
@@ -96,28 +101,47 @@ export default function SettingsScreen({
 
   const latest = useRef();
   latest.current = { name, monthly, budgets, accounts, mainId };
+  // Always compare with the newest data from the database (not the data from when this screen opened)
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const skipSave = useRef(false);
 
-  const saveNow = (extra = {}) => {
+  // Works out what would be saved, and whether anything is different from what's saved now
+  const pending = () => {
+    const d = dataRef.current;
     const { name: n, monthly: mo, budgets: b } = latest.current;
     const profile = { name: n.trim(), monthlyBudget: parseAmount(mo) };
     const nums = {};
     Object.entries(b).forEach(([k, v]) => (nums[k] = parseAmount(v)));
     const accs = cleanAccounts();
     const main = accs.some((a) => a.id === latest.current.mainId) ? latest.current.mainId : accs[0].id;
-
     const changed =
-      Object.keys(extra).length > 0 ||
-      profile.name !== (data.profile.name || '') ||
-      profile.monthlyBudget !== (data.profile.monthlyBudget || 0) ||
-      EXPENSE_CATS.some((c) => nums[c.key] !== (data.budgets[c.key] || 0)) ||
-      JSON.stringify(accs) !== JSON.stringify(data.accounts) ||
-      main !== data.mainAccountId;
+      profile.name !== (d.profile.name || '') ||
+      profile.monthlyBudget !== (d.profile.monthlyBudget || 0) ||
+      EXPENSE_CATS.some((c) => nums[c.key] !== (d.budgets[c.key] || 0)) ||
+      JSON.stringify(accs) !== JSON.stringify(d.accounts) ||
+      main !== d.mainAccountId;
+    return { changed, fields: { profile, budgets: nums, accounts: accs, mainAccountId: main } };
+  };
 
-    return changed
-      ? actions.saveSettings({ profile, budgets: nums, accounts: accs, mainAccountId: main, ...extra })
+  const saveNow = (extra = {}) => {
+    const { changed, fields } = pending();
+    return changed || Object.keys(extra).length > 0
+      ? actions.saveSettings({ ...fields, ...extra })
       : Promise.resolve();
   };
+
+  // The Save button (also, anything unsaved is still saved when you leave this screen)
+  const dirty = pending().changed;
+  const [saved, setSaved] = useState(false);
+  const saveTimer = useRef(null);
+  const pressSave = () => {
+    saveNow(); // shows up straight away; Firestore uploads it in the background (even after you go offline)
+    setSaved(true);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => setSaved(false), 1800);
+  };
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   useEffect(
     () => () => {
@@ -175,6 +199,13 @@ export default function SettingsScreen({
     skipSave.current = true;
     saveNow({ onboarded: true });
     onClose();
+    showJavo({
+      pose: 'celebrate',
+      effect: 'sparkles',
+      title: 'You’re all set!',
+      message: 'Add what you spend, or snap a receipt and I’ll read it for you. Let’s save some money together!',
+      button: 'Let’s go!',
+    });
   };
 
   const skipTutorial = () =>
@@ -249,8 +280,14 @@ export default function SettingsScreen({
                 <Text style={{ color: C.sky, fontSize: 13 }}>Skip</Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.guideTitle}>{STEPS[step].title}</Text>
-            <Text style={styles.guideText}>{STEPS[step].text}</Text>
+            {/* Javo explains each step */}
+            <View style={[styles.rowCenter, { alignItems: 'flex-start', gap: 12, marginTop: 6 }]}>
+              <Javo pose={STEPS[step].javo.pose} effect={STEPS[step].javo.effect} size={88} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.guideTitle}>{STEPS[step].title}</Text>
+                <Text style={styles.guideText}>{STEPS[step].text}</Text>
+              </View>
+            </View>
             {!!stepError && <Text style={[styles.guideText, { color: '#FFB3AE' }]}>{stepError}</Text>}
             <View style={[styles.row, { flexWrap: 'nowrap' }]}>
               {step > 0 && (
@@ -269,12 +306,16 @@ export default function SettingsScreen({
         </View>
       )}
 
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.screen, !inTutorial && { paddingBottom: 110 }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {!inTutorial && (
           <View style={styles.spaceBetween}>
             <Text style={styles.title}>Settings</Text>
             <TouchableOpacity onPress={onClose}>
-              <Text style={styles.link}>Done</Text>
+              <Text style={styles.link}>{dirty ? 'Save & close' : 'Done'}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -511,6 +552,23 @@ export default function SettingsScreen({
           </>
         )}
       </ScrollView>
+
+      {/* Shows up as soon as you change something */}
+      {!inTutorial && dirty && (
+        <View style={styles.saveBar}>
+          <Text style={styles.saveBarText}>You have unsaved changes</Text>
+          <TouchableOpacity style={styles.saveBarBtn} onPress={pressSave} accessibilityLabel="Save changes">
+            <FloppyDisk size={18} color={C.navy} weight="bold" />
+            <Text style={styles.saveBarBtnText}>Save</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      {!inTutorial && saved && !dirty && (
+        <View style={styles.savedPill}>
+          <CheckCircle size={18} color="#fff" weight="fill" />
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Saved!</Text>
+        </View>
+      )}
     </View>
   );
 }

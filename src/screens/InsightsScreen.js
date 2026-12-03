@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MonthSwitcher, ProgressBar, SectionTitle } from '../components';
 import { CATEGORY_COLORS, MONTHS } from '../constants';
 import PieChart from '../PieChart';
+import Javo from '../Javo';
 import { accountBalances, kindLabel } from '../money';
 import { daysInMonth, formatRp, formatShort, inMonth, shiftMonth } from '../utils';
 import { AccountIcon, CalendarBlank, CategoryIcon, Leaf } from '../icons';
@@ -162,7 +163,7 @@ export default function InsightsScreen({ data }) {
       <SectionTitle>Where your money went</SectionTitle>
       <View style={styles.card}>
         {s.catList.length === 0 ? (
-          <Text style={styles.muted}>No spending this month.</Text>
+          <Javo pose="banana" effect="hearts" size={80} message="No spending this month. Your wallet is happy!" bubbleStyle={{ backgroundColor: C.bg, shadowOpacity: 0, elevation: 0 }} />
         ) : (
           s.catList.map(([cat, amt], i) => {
             const budget = data.budgets[cat];

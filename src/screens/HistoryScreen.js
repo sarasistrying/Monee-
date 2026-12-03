@@ -5,6 +5,7 @@ import { C, styles } from '../styles';
 import { Chip, MonthSwitcher, TxRow } from '../components';
 import { dayLabel, formatRp, inMonth, isoDay } from '../utils';
 import { MagnifyingGlass } from '../icons';
+import Javo from '../Javo';
 
 export default function HistoryScreen({ transactions, accounts, onEdit }) {
   const now = new Date();
@@ -59,9 +60,12 @@ export default function HistoryScreen({ transactions, accounts, onEdit }) {
       </View>
 
       {groups.length === 0 && (
-        <View style={styles.card}>
-          <Text style={styles.muted}>No entries found for this month.</Text>
-        </View>
+        <Javo
+          pose="confused"
+          size={90}
+          message={query.trim() ? `Hmm, I can’t find “${query.trim()}” this month.` : 'Nothing here this month… yet!'}
+          style={{ marginTop: 8 }}
+        />
       )}
 
       {groups.map((g) => (

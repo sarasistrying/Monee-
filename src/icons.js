@@ -20,17 +20,20 @@ import { CloudArrowUp } from 'phosphor-react-native/src/icons/CloudArrowUp';
 import { Coffee } from 'phosphor-react-native/src/icons/Coffee';
 import { DeviceMobile } from 'phosphor-react-native/src/icons/DeviceMobile';
 import { Envelope } from 'phosphor-react-native/src/icons/Envelope';
+import { FloppyDisk } from 'phosphor-react-native/src/icons/FloppyDisk';
 import { Copy } from 'phosphor-react-native/src/icons/Copy';
 import { Export } from 'phosphor-react-native/src/icons/Export';
 import { Fire } from 'phosphor-react-native/src/icons/Fire';
 import { ForkKnife } from 'phosphor-react-native/src/icons/ForkKnife';
 import { GameController } from 'phosphor-react-native/src/icons/GameController';
+import { Heart } from 'phosphor-react-native/src/icons/Heart';
 import { Gear } from 'phosphor-react-native/src/icons/Gear';
 import { Gift } from 'phosphor-react-native/src/icons/Gift';
 import { Headphones } from 'phosphor-react-native/src/icons/Headphones';
 import { House } from 'phosphor-react-native/src/icons/House';
 import { Image } from 'phosphor-react-native/src/icons/Image';
 import { Laptop } from 'phosphor-react-native/src/icons/Laptop';
+import { Lightbulb } from 'phosphor-react-native/src/icons/Lightbulb';
 import { Leaf } from 'phosphor-react-native/src/icons/Leaf';
 import { MagnifyingGlass } from 'phosphor-react-native/src/icons/MagnifyingGlass';
 import { Money } from 'phosphor-react-native/src/icons/Money';
@@ -88,6 +91,9 @@ export {
   Users,
   UserPlus,
   Copy,
+  Lightbulb,
+  FloppyDisk,
+  Heart,
 };
 
 const CATEGORY_ICONS = {

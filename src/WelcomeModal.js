@@ -4,7 +4,8 @@ import { Modal, View, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './ui';
 import { C, GRADIENT, styles } from './styles';
-import { Sparkle, Wallet, Target } from './icons';
+import { Wallet, Target } from './icons';
+import Javo from './Javo';
 
 export default function WelcomeModal({ visible, name, onStart }) {
   return (
@@ -12,10 +13,13 @@ export default function WelcomeModal({ visible, name, onStart }) {
       <View style={[styles.center, { backgroundColor: 'rgba(15,26,52,0.55)' }]}>
         <View style={{ width: '100%', maxWidth: 380, borderRadius: 26, overflow: 'hidden', backgroundColor: C.card }}>
           <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ padding: 22 }}>
-            <Sparkle size={28} color={C.yellow} weight="fill" />
-            <Text style={[styles.guideTitle, { fontSize: 24, marginTop: 10 }]}>
-              Welcome to Monee{name ? `, ${name}` : ''}!
-            </Text>
+            <Javo
+              pose="wave"
+              effect="sparkles"
+              size={104}
+              message={`Hi${name ? ` ${name}` : ''}! I’m Javo, your money buddy 🐵`}
+            />
+            <Text style={[styles.guideTitle, { fontSize: 24, marginTop: 14 }]}>Welcome to Monee!</Text>
             <Text style={styles.guideText}>Before you start, let’s set up two things. It takes about a minute.</Text>
           </LinearGradient>
 

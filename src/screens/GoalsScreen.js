@@ -12,6 +12,23 @@ import { findByCode } from '../moneeId';
 import { copyText } from '../utils';
 import { fmtDate, formatRp, formatShort, newId, parseAmount } from '../utils';
 import { pickSmallImage } from '../images';
+import Javo from '../Javo';
+import { showJavo } from '../JavoPopup';
+
+// 🎉 when a goal goes from "not yet" to "reached"
+function celebrateIfReached(name, before, after, target, together = false) {
+  if (before < target && after >= target) {
+    showJavo({
+      pose: 'celebrate',
+      effect: 'sparkles',
+      title: 'Goal reached! 🎉',
+      message: together
+        ? `You and your friends saved ${formatRp(target)} for “${name}”. Teamwork!`
+        : `You saved ${formatRp(target)} for “${name}”. So proud of you!`,
+      button: 'Yay!',
+    });
+  }
+}
 
 // actions = { addGoal, setGoalSaved, setGoalImage, deleteGoal, and the shared-goal ones from data.js }
 export default function GoalsScreen({ data, actions, myName }) {
@@ -83,7 +100,9 @@ export default function GoalsScreen({ data, actions, myName }) {
       );
       return;
     }
-    actions.setGoalSaved(goal.id, Math.max(0, goal.saved + delta));
+    const next = Math.max(0, goal.saved + delta);
+    actions.setGoalSaved(goal.id, next);
+    celebrateIfReached(goal.name, goal.saved, next, goal.target);
   };
 
   // Shared goals: you add to (or take out of) YOUR part, from your own account
@@ -103,6 +122,8 @@ export default function GoalsScreen({ data, actions, myName }) {
       return;
     }
     actions.setMyShare(goal.id, mine + delta);
+    const total = sharedTotal(goal);
+    celebrateIfReached(goal.name, total, total + delta, goal.target, true);
   };
 
   const sharedMenu = (goal) => {
@@ -212,6 +233,16 @@ export default function GoalsScreen({ data, actions, myName }) {
           <Text style={{ color: C.sky }}>You’ve saved across all goals</Text>
           <Text style={[styles.bigNumber, { marginTop: 2 }]}>{formatRp(totalSaved)}</Text>
         </LinearGradient>
+      )}
+
+      {nothingYet && (
+        <Javo
+          pose="idea"
+          effect="bulb"
+          size={92}
+          message="What are you saving for? New shoes, a concert, a trip with friends? Let’s make it a goal!"
+          style={{ marginBottom: 12 }}
+        />
       )}
 
       {showForm && (

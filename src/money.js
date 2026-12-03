@@ -197,3 +197,19 @@ export function dailyStreak(data, now = new Date()) {
   }
   return { current: run, best, todayOk };
 }
+
+/* ---------- Today's amount (the same sum Home shows) ---------- */
+// allowance = (what's available in the main account + what you spent from it today) ÷ days left this month
+export function todayAllowance(data, now = new Date()) {
+  const mainId = data.mainAccountId;
+  const sameDay = (d) =>
+    d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  let spentToday = 0;
+  for (const t of data.transactions) {
+    if (t.type === 'expense' && t.accountId === mainId && sameDay(new Date(t.date))) spentToday += t.amount;
+  }
+  const available = accountBalances(data).byId[mainId]?.available || 0;
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+  const allowance = Math.max(0, Math.floor((available + spentToday) / daysLeft));
+  return { allowance, spentToday, left: allowance - spentToday };
+}
