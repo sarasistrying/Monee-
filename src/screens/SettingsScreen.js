@@ -103,8 +103,11 @@ export default function SettingsScreen({
   }, [step]);
 
   // ---------- Saving ----------
+  // Reads the accounts from latest.current (not from `accounts` directly): when you leave this screen,
+  // the "save on leave" code runs with the variables from when the screen first opened, and the old list
+  // would overwrite the accounts you just added. latest.current is always the newest list.
   const cleanAccounts = () => {
-    const list = accounts
+    const list = latest.current.accounts
       .map((a) => ({ id: a.id, name: a.name.trim(), kind: a.kind, budget: parseAmount(a.budget), period: a.period || 'month' }))
       .filter((a) => a.name);
     return list.length ? list : DEFAULT_ACCOUNTS.map((a) => ({ ...a, budget: 0, period: 'month' }));

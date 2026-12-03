@@ -226,6 +226,8 @@ export const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   googleBtnText: { color: C.text, fontWeight: '700', fontSize: 15 },
+  googleBtnMain: { marginTop: 6, paddingVertical: 15, borderColor: C.navy, borderWidth: 2 },
+  authAbout: { color: C.sky, fontSize: 12, textAlign: 'center', marginTop: 20, lineHeight: 18, opacity: 0.9, paddingHorizontal: 8 },
   authTag: { color: C.sky, fontSize: 16, marginTop: 4, marginBottom: 24 },
   authCard: { backgroundColor: C.card, borderRadius: 20, padding: 18 },
   authSwitch: { alignItems: 'center', marginTop: 16 },

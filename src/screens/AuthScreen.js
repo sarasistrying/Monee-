@@ -143,6 +143,33 @@ export default function AuthScreen() {
           </Text>
         )}
 
+        {/* Google first: no password to type, so no password warnings in the browser */}
+        {mode !== 'reset' && (
+          <>
+            <TouchableOpacity
+              style={[styles.googleBtn, styles.googleBtnMain, googleBusy && { opacity: 0.7 }]}
+              onPress={google}
+              disabled={googleBusy || busy}
+              accessibilityLabel="Continue with Google"
+            >
+              {googleBusy ? (
+                <ActivityIndicator color={C.navy} />
+              ) : (
+                <>
+                  <GoogleG size={22} />
+                  <Text style={[styles.googleBtnText, { fontSize: 16 }]}>Continue with Google</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            <Text style={[styles.hint, { marginTop: 6 }]}>Quickest way in, no password needed</Text>
+            <View style={styles.orRow}>
+              <View style={styles.orLine} />
+              <Text style={styles.muted}>or use your email</Text>
+              <View style={styles.orLine} />
+            </View>
+          </>
+        )}
+
         {mode === 'signup' && (
           <>
             <Text style={styles.label}>Your name</Text>
@@ -187,6 +214,12 @@ export default function AuthScreen() {
         )}
 
         {mode === 'signup' && (
+          <Text style={[styles.muted, { fontSize: 12, marginTop: -2 }]}>
+            Tip: pick a password you don’t use anywhere else (not your Gmail one).
+          </Text>
+        )}
+
+        {mode === 'signup' && (
           <>
             <Text style={styles.label}>Type the password again</Text>
             <TextInput
@@ -209,34 +242,15 @@ export default function AuthScreen() {
           </View>
         )}
 
-        <TouchableOpacity style={[styles.button, busy && { opacity: 0.7 }]} onPress={submit} disabled={busy}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{COPY[mode].button}</Text>}
+        <TouchableOpacity style={[styles.button, styles.buttonOutline, busy && { opacity: 0.7 }]} onPress={submit} disabled={busy}>
+          {busy ? (
+            <ActivityIndicator color={C.navy} />
+          ) : (
+            <Text style={[styles.buttonText, { color: C.navy }]}>
+              {mode === 'reset' ? COPY[mode].button : `${COPY[mode].button} with email`}
+            </Text>
+          )}
         </TouchableOpacity>
-
-        {mode !== 'reset' && (
-          <>
-            <View style={styles.orRow}>
-              <View style={styles.orLine} />
-              <Text style={styles.muted}>or</Text>
-              <View style={styles.orLine} />
-            </View>
-            <TouchableOpacity
-              style={[styles.googleBtn, googleBusy && { opacity: 0.7 }]}
-              onPress={google}
-              disabled={googleBusy || busy}
-              accessibilityLabel="Continue with Google"
-            >
-              {googleBusy ? (
-                <ActivityIndicator color={C.navy} />
-              ) : (
-                <>
-                  <GoogleG size={20} />
-                  <Text style={styles.googleBtnText}>Continue with Google</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </>
-        )}
 
         {mode === 'login' && (
           <TouchableOpacity onPress={() => switchMode('reset')} style={{ alignSelf: 'center', marginTop: 14 }}>
@@ -254,6 +268,11 @@ export default function AuthScreen() {
           <Text style={styles.authSwitchLink}>{mode === 'login' ? 'Sign up' : 'Log in'}</Text>
         </Text>
       </TouchableOpacity>
+      {/* What this site is (helps people and browsers trust it) */}
+      <Text style={styles.authAbout}>
+        Monee is a money tracker for teens, made by Tsar as a student project. Your data is stored safely with
+        Google Firebase, and Monee never asks for bank or card details.
+      </Text>
     </ScrollView>
     </LinearGradient>
   );
