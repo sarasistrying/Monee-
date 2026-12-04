@@ -14,10 +14,18 @@ import { fmtDate, formatRp, formatShort, newId, parseAmount } from '../utils';
 import { pickSmallImage } from '../images';
 import Javo from '../Javo';
 import { showJavo } from '../JavoPopup';
+import { notifyGoal, notifyMe } from '../push';
 
 // 🎉 when a goal goes from "not yet" to "reached"
-function celebrateIfReached(name, before, after, target, together = false) {
+function celebrateIfReached(name, before, after, target, together = false, goalId = null, myName = '') {
   if (before < target && after >= target) {
+    // A notification for your other devices, and (for shared goals) for your friends
+    notifyMe('Goal reached! 🎉', `You reached “${name}” (${formatRp(target)}).`, { tag: `goal-${goalId || name}` });
+    if (together && goalId) {
+      notifyGoal(goalId, 'goal', 'Goal reached! 🎉', `${myName || 'Your friend'} just finished “${name}”. You saved ${formatRp(target)} together!`, {
+        tag: `goal-${goalId}`,
+      });
+    }
     showJavo({
       pose: 'celebrate',
       effect: 'sparkles',
@@ -127,7 +135,18 @@ export default function GoalsScreen({ data, actions, myName, recordSaving = () =
     actions.setMyShare(goal.id, mine + delta);
     logSaving(goal, goal.myAccountId, delta);
     const total = sharedTotal(goal);
-    celebrateIfReached(goal.name, total, total + delta, goal.target, true);
+    const reached = total < goal.target && total + delta >= goal.target;
+    // Tell your friends (the "goal reached" message below covers the last top-up)
+    if (delta > 0 && !reached) {
+      notifyGoal(
+        goal.id,
+        'goal',
+        `${myName || 'A friend'} added ${formatRp(delta)} 💪`,
+        `“${goal.name}”: ${formatRp(total + delta)} of ${formatRp(goal.target)} saved together.`,
+        { tag: `goal-${goal.id}` }
+      );
+    }
+    celebrateIfReached(goal.name, total, total + delta, goal.target, true, goal.id, myName);
   };
 
   const sharedMenu = (goal) => {
@@ -248,7 +267,11 @@ export default function GoalsScreen({ data, actions, myName, recordSaving = () =
           key={g.id}
           goal={g}
           accountLabel={accountName(accounts, data.mainAccountId)}
-          onJoin={() => actions.acceptInvite(g.id, myName, data.mainAccountId)}
+          onJoin={() =>
+            actions
+              .acceptInvite(g.id, myName, data.mainAccountId)
+              .then(() => notifyGoal(g.id, 'goal', `${myName || 'Your friend'} joined “${g.name}” 🎉`, 'Your goal has a new saver!'))
+          }
           onDecline={() => actions.declineInvite(g.id)}
         />
       ))}
@@ -386,6 +409,7 @@ export default function GoalsScreen({ data, actions, myName, recordSaving = () =
           onMenu={() => sharedMenu(g)}
           accountLabel={accountName(accounts, g.myAccountId)}
           invite={actions.inviteToShared}
+          myName={myName}
         />
       ))}
       {!nothingYet && (
@@ -507,7 +531,7 @@ function GoalHeader({ goal, pct, done, badge, onPhoto }) {
 }
 
 // A goal you save for together with friends
-function SharedGoalCard({ goal, uid, onChange, onMenu, accountLabel, invite }) {
+function SharedGoalCard({ goal, uid, onChange, onMenu, accountLabel, invite, myName }) {
   const total = sharedTotal(goal);
   const pct = goal.target ? (total / goal.target) * 100 : 0;
   const done = total >= goal.target;
@@ -536,6 +560,7 @@ function SharedGoalCard({ goal, uid, onChange, onMenu, accountLabel, invite }) {
       else if (goal.members.length + goal.invited.length >= 10) setMsg({ ok: false, text: 'A goal can have up to 10 people.' });
       else {
         await invite(goal.id, friend);
+        notifyGoal(goal.id, [friend.uid], `${myName || 'A friend'} invited you 🐵`, `Save together for “${goal.name}” on Monee. Open your Goals page to join!`);
         setMsg({ ok: true, text: `Invited ${friend.name}! It shows up on their Goals page.` });
         setCode('');
       }

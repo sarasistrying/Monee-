@@ -39,6 +39,7 @@ import { todayAllowance } from './src/money';
 import { formatRp } from './src/utils';
 import { googleSignOut, reauthWithGoogle } from './src/googleAuth';
 import { ensureMoneeId } from './src/moneeId';
+import { notifyMe, refreshPush } from './src/push';
 
 export default function App() {
   // Load Monee's fonts before showing anything
@@ -167,6 +168,11 @@ function MainApp({ user }) {
     return () => sub.remove();
   }, [overlay, tab]);
 
+  // Keep this browser's notification address up to date (if notifications are on)
+  useEffect(() => {
+    refreshPush();
+  }, []);
+
   // Everyone gets a short Monee ID, so friends can invite them to shared goals (see src/moneeId.js)
   const myName = data?.profile.name || user.displayName || '';
   const hasData = !!data && !syncing;
@@ -232,6 +238,7 @@ function MainApp({ user }) {
     const after = todayAllowance({ ...data, transactions: [t, ...others] });
     actions.saveTx(t);
     if ((t.type === 'expense' || t.type === 'saving') && t.amount > 0 && before.left >= 0 && after.left < 0 && after.allowance > 0) {
+      notifyMe('Over today’s budget', `You’re ${formatRp(-after.left)} over today’s ${formatRp(after.allowance)}.`, { tag: 'over-budget' });
       showJavo({
         pose: 'nervous',
         effect: 'exclaim',

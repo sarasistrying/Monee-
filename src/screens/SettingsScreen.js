@@ -15,6 +15,7 @@ import Javo from '../Javo';
 import { budgetHint } from '../BudgetSheet';
 import { showJavo } from '../JavoPopup';
 import { pickSmallImage } from '../images';
+import NotificationsCard from '../NotificationsCard';
 import { friendlyGoogleError, hasGoogle, hasPassword } from '../googleAuth';
 
 // The setup tutorial: each step points at one part of this screen
@@ -485,6 +486,8 @@ export default function SettingsScreen({
                 </View>
               ))}
             </View>
+
+            <NotificationsCard />
 
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Spreadsheet export</Text>

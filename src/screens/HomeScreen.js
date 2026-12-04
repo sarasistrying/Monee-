@@ -15,6 +15,7 @@ import Javo from '../Javo';
 import BudgetSheet from '../BudgetSheet';
 import VerifyBanner from '../VerifyBanner';
 import { showJavo } from '../JavoPopup';
+import { notifyMe } from '../push';
 import { STREAK_MILESTONES, javoSays } from '../tips';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -108,6 +109,7 @@ export default function HomeScreen({ data, user, displayName, syncing, onEdit, o
       .then((done) => {
         if (done === mark) return;
         AsyncStorage.setItem(key, mark).catch(() => {});
+        notifyMe(`${n}-day streak! 🔥`, `You stayed within your budget ${n} days in a row. Keep going!`, { tag: 'streak' });
         showJavo({
           pose: 'celebrate',
           effect: 'sparkles',

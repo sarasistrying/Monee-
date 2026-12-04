@@ -1,0 +1,2 @@
+# For testing on your laptop with "npx wrangler dev" (copy to .dev.vars, never upload it)
+VAPID_PRIVATE_KEY={"kty":"EC","crv":"P-256","x":"...","y":"...","d":"..."}

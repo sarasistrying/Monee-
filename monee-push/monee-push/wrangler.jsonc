@@ -1,0 +1,20 @@
+// Settings for the monee-push Cloudflare Worker
+{
+  "name": "monee-push",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "vars": {
+    // Your Firebase project (the same as EXPO_PUBLIC_FIREBASE_PROJECT_ID)
+    "FIREBASE_PROJECT_ID": "monee-f5c8f",
+    // Push services want a way to contact the sender: your website is fine
+    "ADMIN_CONTACT": "https://monee-f5c8f.web.app"
+  },
+  // Where everyone's notification settings are saved.
+  // Make it with:  npx wrangler kv namespace create SUBS
+  // then paste the "id" it prints here:
+  "kv_namespaces": [{ "binding": "SUBS", "id": "63c6fe50c28649adacbcd667981f0bac" }],
+  // Every day at 13:00 UTC = 20:00 WIB: the evening reminder
+  "triggers": { "crons": ["0 13 * * *"] }
+  // The private VAPID key is a SECRET, not written here. Add it with:
+  //   npx wrangler secret put VAPID_PRIVATE_KEY
+}
