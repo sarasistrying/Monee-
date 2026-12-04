@@ -75,7 +75,7 @@ export default function NotificationsCard() {
       <Text style={styles.cardTitle}>Notifications</Text>
       <Text style={[styles.muted, { marginBottom: 6, lineHeight: 19 }]}>
         Get a notification when a friend invites you to a goal or adds money to it, when a goal is reached, when you go over
-        budget on another device, and a reminder at 8 PM to log your spending.
+        today’s budget, when you hit a streak, and a reminder at 8 PM to log your spending.
       </Text>
 
       {!status ? (

@@ -134,12 +134,11 @@ export async function refreshPush() {
 /* ---------- Sending ---------- */
 // Fire-and-forget: Monee never waits for these, and a failure never bothers you.
 
-// To your OTHER devices (this one already shows Javo's pop-up)
+// To ALL your devices, including this one (so you get a notification even if you only use one device)
 export async function notifyMe(title, body, extra = {}) {
   if (!PUSH_URL) return;
   try {
-    const sub = await currentSubscription().catch(() => null);
-    await call('/notify', { to: 'me', title, body, skipEndpoint: sub?.endpoint, ...extra });
+    await call('/notify', { to: 'me', title, body, ...extra });
   } catch (e) {
     // not important
   }
