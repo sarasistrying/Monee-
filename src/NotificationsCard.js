@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Switch, TouchableOpacity, View } from 'react-native';
 import { Text } from './ui';
 import { C, styles } from './styles';
-import { disablePush, enablePush, pushStatus, setEveningReminder } from './push';
+import { disablePush, enablePush, pushStatus, sendTestPush, setEveningReminder } from './push';
 
 const WHY_NOT = {
   app: 'Notifications work on the Monee website for now. Open Monee in your browser to turn them on.',
@@ -46,6 +46,20 @@ export default function NotificationsCard() {
     setBusy(false);
   };
 
+  const test = async () => {
+    setMsg(null);
+    try {
+      const r = await sendTestPush();
+      setMsg(
+        r.sent > 0
+          ? { ok: true, text: 'Sent! It should pop up in a few seconds (check the corner of your screen).' }
+          : { ok: false, text: 'The server couldn’t reach this browser. Try turning notifications off and on again.' }
+      );
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    }
+  };
+
   const toggleReminder = async (v) => {
     setReminder(v);
     try {
@@ -84,6 +98,9 @@ export default function NotificationsCard() {
               thumbColor="#fff"
             />
           </View>
+          <TouchableOpacity style={[styles.button, styles.buttonYellow]} onPress={test} disabled={busy}>
+            <Text style={[styles.buttonText, { color: C.navy }]}>Send a test notification</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={[styles.button, styles.buttonOutline]} onPress={turnOff} disabled={busy}>
             {busy ? <ActivityIndicator color={C.navy} /> : <Text style={[styles.buttonText, { color: C.navy }]}>Turn off notifications</Text>}
           </TouchableOpacity>

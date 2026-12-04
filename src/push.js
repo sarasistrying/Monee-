@@ -154,3 +154,7 @@ export async function notifyGoal(goalId, to, title, body, extra = {}) {
     // not important
   }
 }
+
+// "Send a test notification" button in Settings: goes to ALL your devices, including this one
+export const sendTestPush = () =>
+  call('/notify', { to: 'me', title: 'Javo here 🐵', body: 'Notifications work! This is what Monee’s notifications look like.', tag: 'test' });
