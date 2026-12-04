@@ -11,6 +11,7 @@ import { Camera, ImageIcon, PencilSimple, Receipt, Sparkle } from '../icons';
 import { shrinkImage } from '../images';
 import Javo from '../Javo';
 import { showJavo } from '../JavoPopup';
+import { playSound } from '../sounds';
 
 export default function AddScreen({ mode, setMode, onSave, accounts, mainAccountId }) {
   const [image, setImage] = useState(null); // { uri, base64, mimeType, thumb }
@@ -75,6 +76,7 @@ export default function AddScreen({ mode, setMode, onSave, accounts, mainAccount
       setPrefill({ type: 'expense', note: '', ...r, amount: r.total, accountId });
       setFormKey((k) => k + 1); // rebuild the form with the AI's answers
       setAiState('done');
+      playSound('pop'); // 💬 Javo finished reading
     } catch (e) {
       setAiState('idle');
       showJavo({ pose: 'nervous', effect: 'exclaim', title: 'I couldn’t read that one', message: e.message, button: 'Okay' });

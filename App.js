@@ -40,6 +40,7 @@ import { formatRp } from './src/utils';
 import { googleSignOut, reauthWithGoogle } from './src/googleAuth';
 import { ensureMoneeId } from './src/moneeId';
 import { notifyMe, refreshPush } from './src/push';
+import { initSounds, playSound } from './src/sounds';
 
 export default function App() {
   // Load Monee's fonts before showing anything
@@ -171,6 +172,7 @@ function MainApp({ user }) {
   // Keep this browser's notification address up to date (if notifications are on)
   useEffect(() => {
     refreshPush();
+    initSounds();
   }, []);
 
   // Everyone gets a short Monee ID, so friends can invite them to shared goals (see src/moneeId.js)
@@ -237,7 +239,9 @@ function MainApp({ user }) {
     const others = data.transactions.filter((x) => x.id !== t.id);
     const after = todayAllowance({ ...data, transactions: [t, ...others] });
     actions.saveTx(t);
-    if ((t.type === 'expense' || t.type === 'saving') && t.amount > 0 && before.left >= 0 && after.left < 0 && after.allowance > 0) {
+    const wentOver = (t.type === 'expense' || t.type === 'saving') && t.amount > 0 && before.left >= 0 && after.left < 0 && after.allowance > 0;
+    if (!wentOver) playSound('coin'); // 🪙 (going over plays Javo's "uh-oh" instead)
+    if (wentOver) {
       notifyMe('Over today’s budget', `You’re ${formatRp(-after.left)} over today’s ${formatRp(after.allowance)}.`, { tag: 'over-budget' });
       showJavo({
         pose: 'nervous',

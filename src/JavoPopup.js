@@ -9,6 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './ui';
 import { C, GRADIENT, styles } from './styles';
 import Javo from './Javo';
+import { playSound } from './sounds';
 
 let show = null;
 const waiting = []; // pop-ups asked for before the host was ready
@@ -29,6 +30,13 @@ export function JavoHost() {
   }, []);
 
   const current = queue[0];
+
+  // A sound to go with each pop-up: 🎉 for celebrations, 😬 for warnings, 💬 for the rest
+  useEffect(() => {
+    if (!current) return;
+    playSound(current.pose === 'celebrate' ? 'chime' : current.pose === 'nervous' ? 'uhoh' : 'pop');
+  }, [current]);
+
   if (!current) return null;
   const close = () => {
     setQueue((q) => q.slice(1));

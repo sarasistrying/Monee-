@@ -16,6 +16,7 @@ import BudgetSheet from '../BudgetSheet';
 import VerifyBanner from '../VerifyBanner';
 import { showJavo } from '../JavoPopup';
 import { notifyMe } from '../push';
+import { playSound } from '../sounds';
 import { STREAK_MILESTONES, javoSays } from '../tips';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -280,7 +281,10 @@ export default function HomeScreen({ data, user, displayName, syncing, onEdit, o
             effect={javo.effect}
             size={82}
             message={javo.text}
-            onPress={() => setTipTap((n) => n + 1)}
+            onPress={() => {
+              playSound('pop');
+              setTipTap((n) => n + 1);
+            }}
             bubbleStyle={{ shadowOpacity: 0, elevation: 0 }}
           />
         </View>

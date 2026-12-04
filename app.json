@@ -34,7 +34,24 @@
       "expo-sharing",
       "expo-font",
       "expo-status-bar",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Monee uses your photos so you can scan digital receipts and add goal pictures.",
+          "cameraPermission": "Monee uses the camera to scan paper receipts.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "extra": {
       "eas": {
